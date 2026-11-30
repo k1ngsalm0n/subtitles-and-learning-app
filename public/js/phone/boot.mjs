@@ -6,6 +6,7 @@ import { useEngine } from "../backend.mjs";
 import { createEngine } from "./engine.mjs";
 import { indexedDbStore, memoryStore, localSettings } from "./store.mjs";
 import { localComputer, readLinkHash } from "./remote.mjs";
+import { setupPhoneShell } from "./shell.mjs";
 
 // True when this visit came from the computer's "Phone edition" QR code;
 // main.mjs says so once the page is up.
@@ -34,4 +35,5 @@ if (IS_PHONE) {
       computer,
     }),
   );
+  setupPhoneShell();
 }
