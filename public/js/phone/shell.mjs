@@ -26,6 +26,7 @@ const ICONS = {
   appearance: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.6 1.8-1.6h2a4 4 0 0 0 4-4c0-4-3.8-7-8.5-7z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/>'),
   data: svg('<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>'),
   groq: svg('<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3M20 12v2.5"/>'),
+  computer: svg('<rect x="4.5" y="5" width="15" height="10" rx="1.5"/><path d="M2.5 19h19"/>'),
   replay: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
   slow: svg('<path d="M3 16.5h13.5a3.5 3.5 0 0 0 0-7c-1 0-1.8.3-2.5.9"/><path d="M5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M19.5 9.6l1.6-1.6"/>'),
   pinyin: svg('<path d="M5 8h14M9 4.5l1 3.5M15 4.5l-1 3.5M7 12h10l-1 7.5H8z"/>'),
@@ -326,8 +327,9 @@ export function setupPhoneShell(doc = globalThis.document) {
     const wheel = $(".settings-wheel");
     if (settingsCards || !items.length || !wheel) return;
     settingsCards = el(doc, "div", { class: "phone-settings-cards", role: "tablist", "aria-label": "Settings pages" });
+    settingsCards.style.setProperty("--cards", String(items.length));
     items.forEach((item, index) => {
-      const id = ["appearance", "data", "groq"][index] || "";
+      const id = item.getAttribute("data-id") || "";
       const card = el(doc, "button", { type: "button", class: "phone-settings-card", role: "tab", "data-index": String(index) });
       card.innerHTML = ICONS[id] || "";
       card.append(el(doc, "span", {}, item.textContent.trim()));

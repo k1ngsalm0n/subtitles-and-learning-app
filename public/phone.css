@@ -655,8 +655,8 @@
 :root[data-edition="phone"] .settings-wheel { display: none; }
 :root[data-edition="phone"] .phone-settings-cards {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(var(--cards, 3), minmax(0, 1fr));
+  gap: 8px;
   margin: 6px 0 18px;
 }
 :root[data-edition="phone"] .phone-settings-card {
@@ -664,14 +664,15 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  height: 92px;
-  padding: 10px 6px;
+  gap: 7px;
+  height: 86px;
+  padding: 8px 4px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
   background: linear-gradient(160deg, #22303f, #141a22);
   color: rgba(255, 255, 255, 0.7);
-  font: 600 13px/1.2 var(--sans);
+  font: 600 12px/1.15 var(--sans);
+  text-align: center;
   transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 :root[data-edition="phone"] .phone-settings-card svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }

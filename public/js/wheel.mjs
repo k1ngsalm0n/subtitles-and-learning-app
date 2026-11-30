@@ -33,6 +33,7 @@ export function createWheel(scroller, entries, onSelect, { startAt } = {}) {
     item.setAttribute("role", "option");
     item.setAttribute("aria-selected", String(index === first));
     item.textContent = entry.label;
+    if (entry.id) item.setAttribute("data-id", entry.id);
     item.addEventListener("click", () => select(index));
     list.append(item);
     return item;

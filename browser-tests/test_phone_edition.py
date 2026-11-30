@@ -149,16 +149,20 @@ class PhoneEdition(PhoneEditionTestCase):
         page.locator("#phoneSettings").tap()
         cards = page.locator(".phone-settings-card")
         cards.first.wait_for()
-        self.assertEqual(cards.all_inner_texts(), ["Appearance", "Your data", "Groq key"])
+        self.assertEqual(cards.all_inner_texts(), ["Appearance", "Your data", "Groq key", "Your computer"])
+        # One row, each with its own icon.
+        tops = page.evaluate("[...document.querySelectorAll('.phone-settings-card')].map(c => c.offsetTop)")
+        self.assertEqual(len(set(tops)), 1)
+        self.assertEqual(page.locator(".phone-settings-card svg").count(), 4)
         self.assertFalse(page.locator(".settings-wheel").is_visible())
         chosen = lambda: page.evaluate("[...document.querySelectorAll('.phone-settings-card')].map(c => c.classList.contains('on'))")
-        self.assertEqual(chosen(), [True, False, False])
+        self.assertEqual(chosen(), [True, False, False, False])
         cards.nth(1).tap()
         # Turning: the page is animated, then lands on Your data.
         page.wait_for_function("document.querySelector('.settings-page.active')?.getAnimations().length > 0")
         page.wait_for_function("document.querySelector('.settings-page.active').dataset.page === 'data'")
         page.wait_for_function("document.querySelector('.settings-page.active').getAnimations().length === 0")
-        self.assertEqual(chosen(), [False, True, False])
+        self.assertEqual(chosen(), [False, True, False, False])
         # Remembered like the drum's choice.
         page.reload()
         page.wait_for_selector("#llmSetupDialog[open]")
