@@ -9,7 +9,6 @@
 // it's applied.
 
 import { STORAGE_KEYS } from "./state.mjs";
-import { IS_PHONE } from "./edition.mjs";
 
 export const ACCENTS = [
   {
@@ -63,9 +62,10 @@ export const ACCENTS = [
   },
 ];
 
-// The computer wears Lantern; the phone edition (and the Android app) wears
-// Ochre, the yellow of the look chosen for it (phone.css).
-export const DEFAULT_ACCENT = IS_PHONE ? "ochre" : ACCENTS[0].id;
+// Lantern on every edition: the phone and the Android app take the
+// computer's colours (phone.css sets none of its own), so they look like one
+// app.
+export const DEFAULT_ACCENT = ACCENTS[0].id;
 const defaultScheme = () => ACCENTS.find((entry) => entry.id === DEFAULT_ACCENT);
 
 export function accentNote(scheme) {

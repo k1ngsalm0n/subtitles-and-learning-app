@@ -1,40 +1,30 @@
 /* The phone edition's look (and so the Android app's): "design C —
    Immersive", the reader's pick of four mockups. Home is a feed of big video
-   cards on black with a yellow ＋ in the bottom bar; a video plays full screen
+   cards on the computer's warm browns with a raised ＋ in the bottom bar; a video plays full screen
    with its current line written big over the picture (the transcript itself,
    showing only that line, so tapping a word works as everywhere else), the
-   line before it faint above, buttons down the side and a yellow progress
-   line along the bottom; the word opens as a glass card; a review card is
+   line before it faint above, buttons down the side and a progress line in
+   the accent along the bottom; the word opens as a glass card; a review card is
    swiped. Loaded only by the phone build (scripts/build-phone.mjs), after
    index.html's own styles, so the computer keeps its own look;
    js/phone/shell.mjs adds the elements and keeps <html data-phone-screen>
    in step. */
 
 :root[data-edition="phone"] {
-  --bg: #000000;
-  --surface: #121418;
-  --surface-2: #1a1d23;
-  --surface-3: #262a31;
-  --text: #fff;
-  --muted: rgba(255, 255, 255, 0.62);
-  --border: rgba(255, 255, 255, 0.12);
-  --accent: #e8c46a;
-  --on-accent: #111;
-  --glass: rgba(20, 22, 28, 0.84);
+  /* Colours are the computer's (index.html: Lantern's warm browns, the
+     accent from Settings → Appearance), so both editions look like one app.
+     Only what the phone adds is set here. */
+  --on-accent: var(--bg);
+  --on-glass: #f3e6d6;
+  --glass: color-mix(in srgb, #221915 88%, transparent);
+  --card: linear-gradient(160deg, #3a2b22, #221915);
+  --reel: linear-gradient(160deg, #3a2b22, #1a1310 55%, color-mix(in srgb, var(--accent) 22%, #1a1310));
   --topbar-h: 56px;
   --nav-h: 64px;
   --dock-room: calc(var(--nav-h) + 28px);
   --sans: system-ui, Roboto, "Noto Sans", "Noto Sans CJK TC", "Noto Sans CJK SC", "PingFang TC", sans-serif;
 }
 :root[data-edition="phone"][data-theme="light"] {
-  --bg: #f6f4ef;
-  --surface: #ffffff;
-  --surface-2: #f0ede6;
-  --surface-3: #e4e0d7;
-  --text: #15171b;
-  --muted: #5d6470;
-  --border: #dcd6ca;
-  --accent: #99781f;
   --on-accent: #fff;
 }
 
@@ -45,7 +35,6 @@
   font-family: var(--sans);
 }
 :root[data-edition="phone"] body {
-  background: var(--bg);
   padding-bottom: calc(var(--dock-room) + env(safe-area-inset-bottom));
 }
 :root[data-edition="phone"] :is(.player-shell, .brand-mark) { box-shadow: none; }
@@ -146,7 +135,7 @@
   padding: 0 10px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 28px;
-  background: color-mix(in srgb, var(--surface, #151a21) 72%, transparent);
+  background: color-mix(in srgb, var(--surface) 78%, transparent);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
@@ -290,7 +279,7 @@
   border: 0 !important;
   border-radius: 18px !important;
   color: #fff !important;
-  background: linear-gradient(160deg, #2c3e50, #121a24 55%, #3d2b22) !important;
+  background: var(--reel) !important;
 }
 .phone-reel::after,
 :root[data-edition="phone"] .video-row::after {
@@ -383,7 +372,7 @@
 }
 :root[data-phone-screen="player"] #video { width: 100%; height: 100%; object-fit: contain; object-position: 50% 38%; }
 :root[data-phone-screen="player"] .empty-player {
-  background: linear-gradient(170deg, #2c3e50 0%, #121a24 45%, #3d2b22 100%);
+  background: var(--reel);
   color: rgba(255, 255, 255, 0.5);
   align-items: flex-start;
   padding-top: 32vh;
@@ -444,11 +433,11 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: rgba(38, 40, 46, 0.62);
+  background: color-mix(in srgb, #2c211b 70%, transparent);
   backdrop-filter: blur(8px);
 }
-.phone-side-button.on i { background: color-mix(in srgb, var(--accent) 85%, transparent); color: #111; }
-:root[data-edition="phone"] .phone-side-button[data-side="pinyin"].on i { background: rgba(38, 40, 46, 0.62); color: #fff; }
+.phone-side-button.on i { background: color-mix(in srgb, var(--accent) 85%, transparent); color: var(--on-accent); }
+:root[data-edition="phone"] .phone-side-button[data-side="pinyin"].on i { background: color-mix(in srgb, #2c211b 70%, transparent); color: #fff; }
 :root[data-phone-pinyin="off"] .phone-side-button[data-side="pinyin"] i { opacity: 0.55; }
 .phone-progress {
   position: absolute;
@@ -557,12 +546,12 @@
   border-radius: 22px;
   background: var(--glass);
   backdrop-filter: blur(16px);
-  color: #fff;
+  color: var(--on-glass);
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
   animation: sheet-up 0.18s ease-out;
 }
 :root[data-edition="phone"] .word-bubble :is(.bubble-meaning, .bubble-char-meaning, .bubble-explanation, .bubble-defs) { color: rgba(255, 255, 255, 0.86); }
-:root[data-edition="phone"] .bubble-word { font-size: 30px; font-weight: 700; color: #fff; }
+:root[data-edition="phone"] .bubble-word { font-size: 30px; font-weight: 700; color: var(--on-glass); }
 :root[data-edition="phone"] .bubble-heading {
   color: rgba(255, 255, 255, 0.55);
   font: 600 11px/1.4 var(--sans);
@@ -583,9 +572,9 @@
   bottom: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 22px 22px 0 0;
-  background: rgba(16, 18, 23, 0.94);
+  background: color-mix(in srgb, #221915 96%, transparent);
   backdrop-filter: blur(16px);
-  color: #fff;
+  color: var(--on-glass);
   z-index: 120;
 }
 
@@ -598,8 +587,8 @@
   padding: 26px 18px;
   border: 0;
   border-radius: 24px;
-  background: linear-gradient(160deg, #22303f, #141a22);
-  color: #fff;
+  background: var(--card);
+  color: var(--on-glass);
   touch-action: pan-y;
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
@@ -676,7 +665,7 @@
   padding: 8px 4px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
-  background: linear-gradient(160deg, #22303f, #141a22);
+  background: var(--card);
   color: rgba(255, 255, 255, 0.7);
   font: 600 12px/1.15 var(--sans);
   text-align: center;
@@ -686,14 +675,14 @@
 :root[data-edition="phone"] .phone-settings-card.on {
   transform: translateY(-4px);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--text);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 :root[data-edition="phone"] .phone-settings-card.on svg { stroke: var(--accent); }
 :root[data-edition="phone"] .settings-layout .settings-page.active {
   padding: 22px 18px;
   border-radius: 24px;
-  background: linear-gradient(160deg, #22303f, #141a22);
+  background: var(--card);
   backface-visibility: hidden;
 }
 :root[data-edition="phone"][data-theme="light"] :is(.phone-settings-card, .settings-layout .settings-page.active) {

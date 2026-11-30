@@ -1141,8 +1141,10 @@ active one and the one before, so word taps, the karaoke sweep and the pop-up
 are the app's own. A tap on the picture plays/pauses, a swipe up/down is the
 next/previous line, and the side buttons (Replay, Slow, Pinyin, Save, Words)
 go through the same keys and buttons as a computer. A review card is swiped:
-left Forgot, right Got it. Ochre is the phone edition's default accent
-(`DEFAULT_ACCENT` in appearance.mjs); the computer keeps Lantern. WebView
+left Forgot, right Got it. The colours are the computer's: Lantern's warm
+browns and amber accent (phone.css sets no palette of its own, only shades
+of the same browns for cards and glass), so both editions look like one app.
+It was black with an Ochre accent until the reader asked for this. WebView
 paints its own grey play button on an unstarted video, so the player gets a
 blank `poster`; Android reads only `#rrggbb` for the bar colour (android.js
 converts).
