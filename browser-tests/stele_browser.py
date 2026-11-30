@@ -152,7 +152,7 @@ class PhoneEditionTestCase(unittest.TestCase):
         cls._server.wait(10)
         cls._site.cleanup()
 
-    def phone(self, *, groq=None, context=None):
+    def phone(self, *, groq=None, context=None, hash=""):
         """A phone-sized page on the phone edition. Returns (page, groq)."""
         groq = groq or FakeGroq()
         if context is None:
@@ -167,7 +167,7 @@ class PhoneEditionTestCase(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(errors, [], "uncaught errors in the page"))
         page.on("request", groq.saw)
         context.route("https://api.groq.com/**", groq.answer)
-        page.goto(self.url)
+        page.goto(self.url + hash)
         page.wait_for_selector("#transcript .line .word")
         return page, groq
 

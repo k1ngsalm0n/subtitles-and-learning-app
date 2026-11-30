@@ -30,7 +30,8 @@ import {
   handleReadBackup,
 } from "./backup.mjs";
 import { serveStatic } from "./static.mjs";
-import { checkRequest, fromLoopback, isProxied, isTailnetHost, pairToken } from "./gate.mjs";
+import { checkRequest, fromLoopback, isProxied, isTailnetHost, linkToken, pairToken, LINK_CORS, LINK_PREFLIGHT } from "./gate.mjs";
+import { handleLink } from "./link.mjs";
 import { sendJson } from "./util.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,7 @@ process.on("uncaughtException", (error) => {
 // included, as the handlers expect); `prefix` its start. First match wins.
 const ROUTES = [
   { methods: ["POST"], path: "/api/import-url", run: handleImportUrl },
+  { methods: ["GET"], path: "/api/link", run: handleLink },
   { methods: ["POST"], path: "/api/import-file", run: handleImportFile },
   { methods: ["GET"], path: "/api/cookies", run: handleGetCookies },
   { methods: ["POST"], path: "/api/cookies", run: handleSaveCookies },
@@ -96,15 +98,26 @@ function findRoute(method, url) {
 async function admit(req, res) {
   let name = "";
   let token = "";
+  let link = "";
   if (!fromLoopback(req, PORT)) {
     name = await tailnetName(PORT);
     // A name we don't know yet: the phone may be the first to use a tailnet
     // that came up after the server started, so ask Tailscale once.
     if (!isTailnetHost(req.headers.host, name)) name = await tailnetName(PORT, { refresh: true });
     // Proxied with a loopback Host is held to pairing too (gate.mjs).
-    if (isTailnetHost(req.headers.host, name) || isProxied(req)) token = await pairToken();
+    if (isTailnetHost(req.headers.host, name) || isProxied(req)) {
+      token = await pairToken();
+      link = await linkToken();
+    }
   }
-  const verdict = checkRequest(req, { port: PORT, tailnetName: name, token });
+  const verdict = checkRequest(req, { port: PORT, tailnetName: name, token, linkToken: link });
+  // The phone edition, linked to this computer (gate.mjs, rule 4).
+  if (verdict.preflight) {
+    res.writeHead(204, LINK_PREFLIGHT);
+    res.end();
+    return false;
+  }
+  if (verdict.cors) for (const [k, v] of Object.entries(LINK_CORS)) res.setHeader(k, v);
   if (verdict.ok) return true;
   // Another device turned away, or paired, says so in the log: "isn't paired"
   // on a phone has several causes (an old QR code, the camera opening a

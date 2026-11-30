@@ -306,7 +306,8 @@ test("Update translates a saved video again and keeps it", async () => {
 
 test("what needs a computer says so; voices go to the phone's own", async () => {
   const { handle } = engine();
-  for (const path of ["/api/import-url", "/api/backup", "/api/tailscale", "/api/ocr-image", "/api/health"]) {
+  // Links say how to link a computer instead (phone-remote.test.mjs).
+  for (const path of ["/api/backup", "/api/tailscale", "/api/ocr-image", "/api/health"]) {
     const res = await handle(path, post({}));
     assert.equal(res.status, 404, path);
     assert.equal((await res.json()).error, NEEDS_COMPUTER);

@@ -1,6 +1,6 @@
 // First: on the phone edition this puts the in-page engine behind api()
 // before any other module can ask the (absent) server anything.
-import "./phone/boot.mjs";
+import { linkedJustNow, markLinked } from "./phone/boot.mjs";
 import { IS_PHONE } from "./edition.mjs";
 import { fillSentences } from "./cardsentences.mjs";
 import {
@@ -390,6 +390,7 @@ function init() {
   setSourceJumper(jumpToSource);
   // Opens from a home screen with no connection (sw.js); never blocks.
   registerServiceWorker();
+  if (linkedJustNow) showToast("Linked to your computer. Paste a video link to import it there and keep it on this phone.");
   // The phone edition has no server to back up to, sync through or keep
   // cookies on: its data moves by Export and Import (Settings → Your data).
   if (IS_PHONE) return;
@@ -1179,6 +1180,7 @@ function setupSettings() {
         { id: "appearance", label: "Appearance" },
         { id: "data", label: "Your data" },
         { id: "groq", label: "Groq key" },
+        { id: "computer", label: "Your computer" },
       ]
     : [
         { id: "appearance", label: "Appearance" },
@@ -1200,6 +1202,7 @@ function setupSettings() {
       if (entry.id === "health") renderHealth(els);
       if (entry.id === "phone") renderPhoneSettings();
       if (entry.id === "groq") renderGroqSettings();
+      if (entry.id === "computer") renderComputerSettings();
     },
     { startAt: state.settingsPage },
   );
@@ -1209,6 +1212,14 @@ function setupSettings() {
   if (state.settingsPage === "health") renderHealth(els);
   if (state.settingsPage === "phone") renderPhoneSettings();
   if (state.settingsPage === "groq") renderGroqSettings();
+  if (state.settingsPage === "computer") renderComputerSettings();
+  document.querySelector("#computerCheck")?.addEventListener("click", renderComputerSettings);
+  document.querySelector("#computerUnlink")?.addEventListener("click", async () => {
+    if (!confirm("Unlink your computer? Videos already on this phone stay; new links can't be imported until you link it again.")) return;
+    await api("/api/link", { method: "DELETE" });
+    markLinked(false);
+    renderComputerSettings();
+  });
   document.querySelector("#groqSetup")?.addEventListener("click", async () => {
     await openLlmSetup();
   });
@@ -1842,6 +1853,23 @@ async function renderGroqSettings() {
   out.textContent = status?.configured
     ? `A Groq key ending ${status.keyHint.replace("…", "")} is set. Videos are transcribed and translated, and words explained, with it.`
     : "No key yet. Without one, Stele can't write subtitles for your videos, and words get the dictionary's meanings only.";
+}
+
+// The phone edition's link to a computer (phone/remote.mjs).
+async function renderComputerSettings() {
+  const out = document.querySelector("#computerState");
+  if (!out) return;
+  out.textContent = "Checking…";
+  const status = await api("/api/link").then((r) => r.json()).catch(() => null);
+  const linked = Boolean(status?.linked);
+  document.querySelector("#computerUnlink").hidden = !linked;
+  document.querySelector("#computerHowTo").hidden = linked && status.reachable;
+  const host = linked ? new URL(status.url).hostname : "";
+  out.textContent = !linked
+    ? "Not linked. Links can't be imported; videos from this phone still can."
+    : status.reachable
+      ? `Linked to ${status.name || host}. Paste a link beside the folder button to import it.`
+      : `Linked to ${host}, which doesn't answer right now. ${status.error || ""}`.trim();
 }
 
 // Listening for each card's word needs Whisper on a computer (locate.py).

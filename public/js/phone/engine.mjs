@@ -7,9 +7,10 @@
 // Whisper), translate it and explain words (Groq's chat model, the server's
 // own prompts from shared/), pinyin, word cuts and script conversion from
 // CC-CEDICT (zh.mjs), and keep each video with its transcript (store.mjs).
-// What needs a computer — YouTube links, screenshots, backups to a folder,
-// Tailscale, Claude Code — answers 404 with a sentence saying so, and the
-// page hides its buttons (data-edition="phone").
+// Links (YouTube and the rest) go to the reader's computer when this phone is
+// linked to one (remote.mjs). What else needs a computer — screenshots,
+// backups to a folder, Tailscale, Claude Code — answers 404 with a sentence
+// saying so, and the page hides its buttons (data-edition="phone").
 
 import { GROQ, MAX_UPLOAD_BYTES, GroqError, chatJson, transcribe, testKey } from "./groq.mjs";
 import { audioPieces } from "./audio.mjs";
@@ -19,6 +20,7 @@ import { buildDictionary, breakdownFor, dictionaryResult, glossWords, isReadingO
 import { PROMPT_VERSION, wordLookupMessages, readWordAnswer } from "../shared/wordprompt.mjs";
 import { batches, buildPrompt, parseCues, readTranslations, rebuildSrt, languageName } from "../shared/linetranslate.mjs";
 import { defaultTarget } from "../languages.mjs";
+import { NOT_LINKED, askComputer, remoteImport } from "./remote.mjs";
 
 export const NEEDS_COMPUTER = "That needs Stele running on a computer.";
 const NO_KEY = "This needs a free Groq key: Settings → Groq key.";
@@ -56,9 +58,14 @@ export async function fileId(file) {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
 }
 
+// `computer` holds the linked computer ({ url, token } or null), like
+// `settings` holds the Groq key: remote.mjs's localComputer() in the page.
+const noComputer = { get: () => null, set() {} };
+
 export function createEngine({
   store,
   settings,
+  computer = noComputer,
   loadDictionaryText = () => fetch(new URL("../../data/cedict.txt", import.meta.url)).then((r) => (r.ok ? r.text() : "")),
   fetchImpl = (...args) => globalThis.fetch(...args),
   sleep,
@@ -336,6 +343,31 @@ export function createEngine({
         return json({ translation: await translateSrt(String(srt || ""), from, to), engine: "llm" });
       } catch (error) {
         return json({ error: error.message }, error.status === 401 ? 503 : 502);
+      }
+    }
+
+    if (p === "/api/import-url" && method === "POST") {
+      const linked = computer.get();
+      if (!linked) return json({ error: NOT_LINKED }, 404);
+      const { url: link, translateTo } = await bodyJson(init);
+      if (typeof link !== "string" || !/^https?:\/\//i.test(link.trim())) return json({ error: "Paste a video link." }, 400);
+      return remoteImport({ computer: linked, body: { url: link.trim(), translateTo: translateTo || "" }, store, fetchImpl, now });
+    }
+
+    // The linked computer: GET says whether it answers, DELETE forgets it.
+    if (p === "/api/link") {
+      if (method === "DELETE") {
+        computer.set(null);
+        return json({ linked: false });
+      }
+      const linked = computer.get();
+      if (!linked) return json({ linked: false });
+      try {
+        const res = await askComputer(linked, "/api/link", {}, fetchImpl);
+        const body = await res.json().catch(() => ({}));
+        return json({ linked: true, url: linked.url, reachable: res.ok, name: body.name || "", error: res.ok ? "" : body.error || `It answered ${res.status}.` });
+      } catch (error) {
+        return json({ linked: true, url: linked.url, reachable: false, error: error.message });
       }
     }
 
