@@ -130,18 +130,41 @@ class PhoneEdition(PhoneEditionTestCase):
         page.locator("#phoneLangs").tap()
         self.assertTrue(page.locator(".translate-bar").is_visible())
 
-    def test_switching_screens_slides_the_new_one_in_from_its_side(self):
+    def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)
         page.keyboard.press("Escape")
         slide = """() => document.getAnimations()
             .filter(a => (a.effect?.pseudoElement || '').includes('view-transition-new'))
             .map(a => a.animationName)[0]"""
         page.locator('.phone-tab[data-tab="cards"]').tap()
-        self.assertEqual(page.wait_for_function(slide).json_value(), "phone-in-right")
+        self.assertEqual(page.wait_for_function(slide).json_value(), "phone-flip-in-right")
         page.wait_for_function("document.querySelector('#cardsView').classList.contains('active')")
         page.wait_for_function(f"!({slide})()")
         page.locator('.phone-tab[data-tab="study"]').tap()
-        self.assertEqual(page.wait_for_function(slide).json_value(), "phone-in-left")
+        self.assertEqual(page.wait_for_function(slide).json_value(), "phone-flip-in-left")
+
+    def test_settings_pages_are_cards_and_the_page_turns_to_the_one_chosen(self):
+        page, _ = self.phone(motion=True)
+        page.keyboard.press("Escape")
+        page.locator("#phoneSettings").tap()
+        cards = page.locator(".phone-settings-card")
+        cards.first.wait_for()
+        self.assertEqual(cards.all_inner_texts(), ["Appearance", "Your data", "Groq key"])
+        self.assertFalse(page.locator(".settings-wheel").is_visible())
+        chosen = lambda: page.evaluate("[...document.querySelectorAll('.phone-settings-card')].map(c => c.classList.contains('on'))")
+        self.assertEqual(chosen(), [True, False, False])
+        cards.nth(1).tap()
+        # Turning: the page is animated, then lands on Your data.
+        page.wait_for_function("document.querySelector('.settings-page.active')?.getAnimations().length > 0")
+        page.wait_for_function("document.querySelector('.settings-page.active').dataset.page === 'data'")
+        page.wait_for_function("document.querySelector('.settings-page.active').getAnimations().length === 0")
+        self.assertEqual(chosen(), [False, True, False])
+        # Remembered like the drum's choice.
+        page.reload()
+        page.wait_for_selector("#llmSetupDialog[open]")
+        page.keyboard.press("Escape")
+        page.locator("#phoneSettings").tap()
+        page.wait_for_function("document.querySelector('.settings-page.active')?.dataset.page === 'data'")
 
     def test_a_review_card_is_swiped(self):
         page, _ = self.phone()

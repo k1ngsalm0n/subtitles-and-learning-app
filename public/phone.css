@@ -546,19 +546,73 @@
 :root[data-edition="phone"] .toast-container { bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom)) !important; }
 :root[data-phone-screen="player"][data-phone-view="study"] .toast-container { bottom: calc(44px + env(safe-area-inset-bottom)) !important; top: auto; }
 
-/* ── Moving between screens (shell.mjs sets data-phone-motion). ─────────── */
+/* ── Moving between screens: the page turns over like a flashcard
+   (shell.mjs sets data-phone-motion). The bars stay put. ─────────────────── */
 :root[data-edition="phone"] .topbar { view-transition-name: phone-top; }
 :root[data-edition="phone"] .phone-nav { view-transition-name: phone-nav; }
-:root[data-edition="phone"]::view-transition-old(root),
-:root[data-edition="phone"]::view-transition-new(root) { animation-duration: 0.24s; animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
-:root[data-phone-motion="forward"]::view-transition-old(root) { animation-name: phone-out-left; }
-:root[data-phone-motion="forward"]::view-transition-new(root) { animation-name: phone-in-right; }
-:root[data-phone-motion="back"]::view-transition-old(root) { animation-name: phone-out-right; }
-:root[data-phone-motion="back"]::view-transition-new(root) { animation-name: phone-in-left; }
-@keyframes phone-out-left { to { transform: translateX(-25%); opacity: 0; } }
-@keyframes phone-in-right { from { transform: translateX(25%); opacity: 0; } }
-@keyframes phone-out-right { to { transform: translateX(25%); opacity: 0; } }
-@keyframes phone-in-left { from { transform: translateX(-25%); opacity: 0; } }
+:root[data-edition="phone"]::view-transition-old(root) {
+  animation: 0.23s cubic-bezier(0.5, 0, 1, 0.6) both phone-flip-out-left;
+}
+:root[data-edition="phone"]::view-transition-new(root) {
+  animation: 0.42s cubic-bezier(0.2, 0.7, 0.3, 1) 0.23s both phone-flip-in-right;
+}
+:root[data-phone-motion="back"]::view-transition-old(root) { animation-name: phone-flip-out-right; }
+:root[data-phone-motion="back"]::view-transition-new(root) { animation-name: phone-flip-in-left; }
+@keyframes phone-flip-out-left { to { transform: perspective(900px) rotateY(-90deg) scale(0.88); filter: brightness(0.6); } }
+@keyframes phone-flip-out-right { to { transform: perspective(900px) rotateY(90deg) scale(0.88); filter: brightness(0.6); } }
+@keyframes phone-flip-in-right {
+  from { transform: perspective(900px) rotateY(90deg) scale(0.88); filter: brightness(0.6); }
+  70% { transform: perspective(900px) rotateY(-8deg) scale(1.01); }
+}
+@keyframes phone-flip-in-left {
+  from { transform: perspective(900px) rotateY(-90deg) scale(0.88); filter: brightness(0.6); }
+  70% { transform: perspective(900px) rotateY(8deg) scale(1.01); }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
+
+/* ── Settings: a card per page, and each page is a card that turns over. ─ */
+:root[data-edition="phone"] .settings-wheel { display: none; }
+:root[data-edition="phone"] .phone-settings-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 6px 0 18px;
+}
+:root[data-edition="phone"] .phone-settings-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 92px;
+  padding: 10px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: linear-gradient(160deg, #22303f, #141a22);
+  color: rgba(255, 255, 255, 0.7);
+  font: 600 13px/1.2 var(--sans);
+  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+:root[data-edition="phone"] .phone-settings-card svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-edition="phone"] .phone-settings-card.on {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+:root[data-edition="phone"] .phone-settings-card.on svg { stroke: var(--accent); }
+:root[data-edition="phone"] .settings-layout .settings-page.active {
+  padding: 22px 18px;
+  border-radius: 24px;
+  background: linear-gradient(160deg, #22303f, #141a22);
+  backface-visibility: hidden;
+}
+:root[data-edition="phone"][data-theme="light"] :is(.phone-settings-card, .settings-layout .settings-page.active) {
+  background: var(--surface);
+  border-color: var(--border, rgba(0, 0, 0, 0.08));
+  color: var(--text);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+:root[data-edition="phone"][data-theme="light"] .phone-settings-card.on { border-color: var(--accent); }

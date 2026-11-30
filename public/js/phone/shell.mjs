@@ -22,13 +22,28 @@ const ICONS = {
   home: svg('<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>'),
   add: svg('<path d="M12 5v14M5 12h14"/>'),
   cards: svg('<rect x="6" y="4" width="12" height="16" rx="2.5"/><path d="M3.5 7.5v10A2.5 2.5 0 0 0 6 20"/>'),
-  settings: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+  settings: svg('<path d="M18.88 9.87L21.36 10.39L21.36 13.61L18.88 14.13L18.37 15.36L19.76 17.48L17.48 19.76L15.36 18.37L14.13 18.88L13.61 21.36L10.39 21.36L9.87 18.88L8.64 18.37L6.52 19.76L4.24 17.48L5.63 15.36L5.12 14.13L2.64 13.61L2.64 10.39L5.12 9.87L5.63 8.64L4.24 6.52L6.52 4.24L8.64 5.63L9.87 5.12L10.39 2.64L13.61 2.64L14.13 5.12L15.36 5.63L17.48 4.24L19.76 6.52L18.37 8.64Z"/><circle cx="12" cy="12" r="3"/>'),
+  appearance: svg('<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1.1-1.6-1.1-2.7 0-1 .8-1.6 1.8-1.6h2a4 4 0 0 0 4-4c0-4-3.8-7-8.5-7z"/><circle cx="8" cy="10" r="1"/><circle cx="12" cy="7.5" r="1"/><circle cx="16" cy="10" r="1"/>'),
+  data: svg('<path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/>'),
+  groq: svg('<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3M20 12v2.5"/>'),
   replay: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
   slow: svg('<path d="M3 16.5h13.5a3.5 3.5 0 0 0 0-7c-1 0-1.8.3-2.5.9"/><path d="M5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M19.5 9.6l1.6-1.6"/>'),
   pinyin: svg('<path d="M5 8h14M9 4.5l1 3.5M15 4.5l-1 3.5M7 12h10l-1 7.5H8z"/>'),
   save: svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
   words: svg('<path d="M5 6h14M5 12h14M5 18h9"/>'),
 };
+
+// The flashcard turn: out to edge-on, then in from the other edge with a
+// little overshoot. phone.css has the same for whole screens.
+const FLIP_OUT = (dir) => [
+  { transform: "perspective(900px) none", filter: "brightness(1)" },
+  { transform: `perspective(900px) rotateY(${-90 * dir}deg) scale(.88)`, filter: "brightness(.6)" },
+];
+const FLIP_IN = (dir) => [
+  { transform: `perspective(900px) rotateY(${90 * dir}deg) scale(.88)`, filter: "brightness(.6)" },
+  { transform: `perspective(900px) rotateY(${-8 * dir}deg) scale(1.01)`, offset: 0.7 },
+  { transform: "perspective(900px) none", filter: "brightness(1)" },
+];
 
 export function setupPhoneShell(doc = globalThis.document) {
   const root = doc.documentElement;
@@ -103,6 +118,8 @@ export function setupPhoneShell(doc = globalThis.document) {
   const key = (k) => doc.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
 
   function render() {
+    buildSettingsCards();
+    syncSettingsCards();
     const view = currentView();
     root.dataset.phoneView = view;
     for (const tab of nav.children) tab.classList.toggle("on", tab.dataset.tab === view);
@@ -126,13 +143,14 @@ export function setupPhoneShell(doc = globalThis.document) {
     showHint();
   }
 
-  // ── Moving between screens: the new one slides in from the side it lies
-  // on (Home, Cards, Settings left to right; a video in front of Home).
-  // Instant where the browser has no view transitions or the phone asks
-  // for less motion.
+  // ── Moving between screens: the page turns over like a flashcard, away
+  // from the side the new one lies on (Home, Cards, Settings left to right;
+  // a video in front of Home). Instant where the browser has no view
+  // transitions or the phone asks for less motion.
   const ORDER = { study: 0, cards: 1, settings: 2 };
+  const calm = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   function animate(direction, change) {
-    if (!doc.startViewTransition || globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return change();
+    if (!doc.startViewTransition || calm()) return change();
     root.dataset.phoneMotion = direction;
     const moving = doc.startViewTransition(change);
     // A second tap before the slide ends skips the first: not an error.
@@ -287,6 +305,53 @@ export function setupPhoneShell(doc = globalThis.document) {
       setScreen("player");
     }
   });
+
+  // ── Settings: a card per page instead of the drum, and the page turns
+  // over to the one chosen. The drum stays, hidden, and still does the
+  // choosing, so the page and the saved choice work as on a computer.
+  let settingsCards = null;
+  function buildSettingsCards() {
+    const items = [...doc.querySelectorAll("#settingsWheel .wheel-item")];
+    const wheel = $(".settings-wheel");
+    if (settingsCards || !items.length || !wheel) return;
+    settingsCards = el(doc, "div", { class: "phone-settings-cards", role: "tablist", "aria-label": "Settings pages" });
+    items.forEach((item, index) => {
+      const id = ["appearance", "data", "groq"][index] || "";
+      const card = el(doc, "button", { type: "button", class: "phone-settings-card", role: "tab", "data-index": String(index) });
+      card.innerHTML = ICONS[id] || "";
+      card.append(el(doc, "span", {}, item.textContent.trim()));
+      card.addEventListener("click", () => turnSettings(index));
+      settingsCards.append(card);
+    });
+    wheel.after(settingsCards);
+    syncSettingsCards();
+    for (const item of items) observer.observe(item, { attributes: true, attributeFilter: ["aria-selected"] });
+  }
+  function syncSettingsCards() {
+    const items = [...doc.querySelectorAll("#settingsWheel .wheel-item")];
+    for (const card of settingsCards?.children || []) {
+      const on = items[Number(card.dataset.index)]?.getAttribute("aria-selected") === "true";
+      card.classList.toggle("on", on);
+      card.setAttribute("aria-selected", String(on));
+    }
+  }
+  let turning = false;
+  async function turnSettings(index) {
+    const items = [...doc.querySelectorAll("#settingsWheel .wheel-item")];
+    const from = items.findIndex((item) => item.getAttribute("aria-selected") === "true");
+    if (turning || index === from || !items[index]) return;
+    const page = () => $(".settings-page.active");
+    const dir = index > from ? 1 : -1;
+    if (calm() || !page()?.animate) return items[index].click();
+    turning = true;
+    try {
+      await page().animate(FLIP_OUT(dir), { duration: 230, easing: "cubic-bezier(.5,0,1,.6)" }).finished;
+      items[index].click();
+      await page()?.animate(FLIP_IN(dir), { duration: 420, easing: "cubic-bezier(.2,.7,.3,1)" }).finished;
+    } finally {
+      turning = false;
+    }
+  }
 
   // Keep the names and tabs right as the app changes underneath.
   for (const id of ["#translateFrom", "#translateTo"]) $(id)?.addEventListener("change", render);
