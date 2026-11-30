@@ -166,6 +166,24 @@ class PhoneEdition(PhoneEditionTestCase):
         page.locator("#phoneSettings").tap()
         page.wait_for_function("document.querySelector('.settings-page.active')?.dataset.page === 'data'")
 
+    def test_the_dock_shows_cards_due_and_the_top_bar_has_no_cards_button(self):
+        page, _ = self.phone()
+        page.keyboard.press("Escape")
+        self.assertEqual(page.locator("#phoneDue").count(), 0)
+        badge = page.locator(".phone-tab-cards .phone-badge")
+        self.assertFalse(badge.is_visible())
+        open_player(page)
+        page.locator("#transcript .word").nth(1).tap()
+        page.get_by_text("+ Flashcard").tap()
+        page.locator("#modalSave").tap()
+        page.locator("#phoneStageBack").tap()
+        page.wait_for_function("document.querySelector('.phone-tab-cards .phone-badge').textContent === '1'")
+        self.assertTrue(badge.is_visible())
+        self.assertEqual(page.locator(".phone-tab-cards").get_attribute("aria-label"), "Cards, 1 due")
+        # The chosen tab shows its name.
+        self.assertTrue(page.locator(".phone-tab-study .phone-tab-label").is_visible())
+        self.assertFalse(page.locator(".phone-tab-cards .phone-tab-label").is_visible())
+
     def test_a_review_card_is_swiped(self):
         page, _ = self.phone()
         page.keyboard.press("Escape")

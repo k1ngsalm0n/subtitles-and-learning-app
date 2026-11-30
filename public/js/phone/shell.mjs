@@ -54,23 +54,27 @@ export function setupPhoneShell(doc = globalThis.document) {
   root.dataset.phoneScreen = "library";
   const video = $("#video");
 
-  // ── Top bar (Home, Cards, Settings): back, title, languages, cards due, ⚙.
+  // ── Top bar (Home, Cards, Settings): back, title, languages, ⚙.
   const back = el(doc, "button", { id: "phoneBack", class: "phone-back", type: "button", "aria-label": "Back" }, "‹");
   const title = el(doc, "span", { id: "phoneTitle", class: "phone-title" }, "Stele");
   const langs = el(doc, "button", { id: "phoneLangs", class: "phone-chip", type: "button", "aria-expanded": "false", title: "Languages" });
-  const due = el(doc, "button", { id: "phoneDue", class: "phone-chip phone-due", type: "button", title: "Cards to review" });
   const gear = el(doc, "button", { id: "phoneSettings", class: "phone-icon", type: "button", "aria-label": "Settings" });
   gear.innerHTML = ICONS.settings;
   topbar.prepend(back, title);
-  topbar.append(langs, due, gear);
+  topbar.append(langs, gear);
 
   // ── Bottom bar: Home, a big ＋, Cards.
   const nav = el(doc, "nav", { class: "phone-nav", "aria-label": "Main views" });
   for (const [tab, label] of [["study", "Home"], ["add", "Add a video"], ["cards", "Cards"]]) {
     const button = el(doc, "button", { type: "button", class: `phone-tab phone-tab-${tab}`, "data-tab": tab, "aria-label": label });
     button.innerHTML = ICONS[tab === "study" ? "home" : tab];
+    if (tab !== "add") button.append(el(doc, "span", { class: "phone-tab-label", "aria-hidden": "true" }, label));
     nav.append(button);
   }
+  // Cards due, on the Cards tab (it used to be a button in the top bar).
+  const badge = el(doc, "span", { class: "phone-badge", "aria-hidden": "true" });
+  badge.hidden = true;
+  nav.querySelector(".phone-tab-cards").append(badge);
   doc.body.append(nav);
 
   // ── Home: what's open now first, then every video, as big cards.
@@ -134,7 +138,13 @@ export function setupPhoneShell(doc = globalThis.document) {
     resume.hidden = !lines;
     empty.hidden = Boolean($("#videoList") && !$("#videoList").hidden);
     const count = Number($("#reviewDue")?.textContent) || 0;
-    due.textContent = count ? `${count} due` : "Cards";
+    const shown = count > 99 ? "99+" : String(count);
+    if (badge.textContent !== shown) {
+      badge.textContent = shown;
+      bounce(badge);
+    }
+    badge.hidden = !count;
+    nav.querySelector(".phone-tab-cards").setAttribute("aria-label", count ? `Cards, ${count} due` : "Cards");
     const from = $("#translateFrom");
     const to = $("#translateTo");
     const name = (select) => select?.selectedOptions?.[0]?.textContent?.trim() || "";
@@ -189,12 +199,13 @@ export function setupPhoneShell(doc = globalThis.document) {
   // ── Bars.
   back.addEventListener("click", () => go("study"));
   langs.addEventListener("click", () => setLangs(root.dataset.phoneLangs !== "open"));
-  due.addEventListener("click", () => go("cards"));
   gear.addEventListener("click", () => go("settings"));
   resume.addEventListener("click", () => setScreen("player"));
   nav.addEventListener("click", (event) => {
-    const tab = event.target.closest(".phone-tab")?.dataset.tab;
+    const button = event.target.closest(".phone-tab");
+    const tab = button?.dataset.tab;
     if (!tab) return;
+    bounce(button);
     if (tab === "add") return $("#videoBrowse")?.click();
     if (tab === "study" && currentView() === "study") return setScreen("library");
     go(tab, tab === "study" ? () => showScreen("library") : null);
@@ -374,6 +385,13 @@ export function setupPhoneShell(doc = globalThis.document) {
     return false;
   };
   return { setScreen, render };
+}
+
+// Replays a little pop: the class comes off, a reflow, and it goes back on.
+function bounce(node) {
+  node.classList.remove("phone-pop");
+  void node.offsetWidth;
+  node.classList.add("phone-pop");
 }
 
 function el(doc, tag, attrs = {}, ...children) {

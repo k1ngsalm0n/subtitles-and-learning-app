@@ -23,6 +23,7 @@
   --glass: rgba(20, 22, 28, 0.84);
   --topbar-h: 56px;
   --nav-h: 64px;
+  --dock-room: calc(var(--nav-h) + 28px);
   --sans: system-ui, Roboto, "Noto Sans", "Noto Sans CJK TC", "Noto Sans CJK SC", "PingFang TC", sans-serif;
 }
 :root[data-edition="phone"][data-theme="light"] {
@@ -45,7 +46,7 @@
 }
 :root[data-edition="phone"] body {
   background: var(--bg);
-  padding-bottom: calc(var(--nav-h) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--dock-room) + env(safe-area-inset-bottom));
 }
 :root[data-edition="phone"] :is(.player-shell, .brand-mark) { box-shadow: none; }
 :root[data-edition="phone"] .line.active .original { text-shadow: none; }
@@ -65,7 +66,7 @@
 :root[data-edition="phone"] button.active,
 :root[data-edition="phone"] .segmented button.active { background: var(--accent); color: var(--on-accent); }
 
-/* ── Top bar: [‹] Stele … languages · due · ⚙ ────────────────────────────── */
+/* ── Top bar: [‹] Stele … languages · ⚙ ──────────────────────────────────── */
 :root[data-edition="phone"] .topbar {
   height: var(--topbar-h);
   padding: 0 14px 0 16px;
@@ -103,10 +104,8 @@
   font-size: 12px;
   font-weight: 500;
 }
-:root[data-edition="phone"]:not([data-phone-view="study"]) #phoneLangs,
-:root[data-phone-view="cards"] .phone-due { display: none; }
+:root[data-edition="phone"]:not([data-phone-view="study"]) #phoneLangs { display: none; }
 :root[data-phone-langs="open"] #phoneLangs { color: var(--accent); border-color: var(--accent); }
-:root[data-edition="phone"] .phone-due { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
 :root[data-edition="phone"] .phone-icon {
   flex: none;
   width: 36px;
@@ -127,35 +126,115 @@
   stroke-linejoin: round;
 }
 
-/* ── Bottom bar: ⌂  [＋]  ❏ ─────────────────────────────────────────────── */
+/* ── Bottom dock: a floating glass bar. Home and Cards open into a pill with
+   their name when chosen, Cards carries the number due, and ＋ sits raised
+   above the bar, glowing, with a slow shimmer round its rim. ──────────── */
 .phone-nav {
   position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  left: 14px;
+  right: 14px;
+  bottom: calc(12px + env(safe-area-inset-bottom));
   z-index: 50;
-  display: flex;
-  justify-content: space-around;
-  align-items: center;
-  height: calc(var(--nav-h) + env(safe-area-inset-bottom));
-  padding-bottom: env(safe-area-inset-bottom);
-  background: var(--bg);
-  border-top: 1px solid var(--border);
-}
-:root[data-edition="phone"] .phone-tab {
-  width: 64px;
-  height: 44px;
-  padding: 0;
   display: grid;
-  place-items: center;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: var(--nav-h);
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--surface, #151a21) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+:root[data-theme="light"] .phone-nav { border-color: rgba(0, 0, 0, 0.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); }
+:root[data-edition="phone"] .phone-tab {
+  position: relative;
+  height: 46px;
+  padding: 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
   border: 0;
+  border-radius: 23px;
   background: none;
   color: var(--muted);
+  font: 700 14px/1 var(--sans);
+  transition: background 0.3s ease, color 0.3s ease;
 }
-.phone-tab svg { width: 26px; height: 26px; }
-:root[data-edition="phone"] .phone-tab.on { color: var(--text); }
-:root[data-edition="phone"] .phone-tab-add { width: 68px; height: 42px; background: var(--accent); color: var(--on-accent); }
-.phone-tab-add svg { stroke-width: 2.4; }
+:root[data-edition="phone"] .phone-tab-study { justify-self: start; }
+:root[data-edition="phone"] .phone-tab-cards { justify-self: end; }
+.phone-tab svg { width: 24px; height: 24px; flex: none; }
+.phone-tab-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  white-space: nowrap;
+  transition: max-width 0.35s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.2s ease;
+}
+:root[data-edition="phone"] .phone-tab.on {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.phone-tab.on .phone-tab-label { max-width: 70px; opacity: 1; }
+.phone-tab.phone-pop svg { animation: phone-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes phone-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.72) rotate(-8deg); }
+  70% { transform: scale(1.18) rotate(4deg); }
+  100% { transform: none; }
+}
+
+/* ＋: raised out of the bar, with a ring cut in the bar's colour. */
+:root[data-edition="phone"] .phone-tab-add {
+  justify-self: center;
+  width: 66px;
+  height: 66px;
+  margin-top: -34px;
+  padding: 0;
+  justify-content: center;
+  border: 5px solid var(--bg);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent) 60%);
+  color: var(--on-accent);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 50%, transparent);
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.phone-tab-add svg { position: relative; width: 28px; height: 28px; stroke-width: 2.6; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.phone-tab-add::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, 0.55) 80%, transparent 90%);
+  animation: phone-shimmer 5s linear infinite;
+}
+:root[data-edition="phone"] .phone-tab-add:active { transform: scale(0.9); }
+.phone-tab-add:active svg { transform: rotate(90deg); }
+@keyframes phone-shimmer { to { transform: rotate(1turn); } }
+
+/* Cards due. */
+.phone-badge {
+  position: absolute;
+  top: 2px;
+  left: 30px;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border: 2px solid var(--bg);
+  border-radius: 10px;
+  background: #ef6b73;
+  color: #fff;
+  font: 800 10px/15px var(--sans);
+  text-align: center;
+  box-sizing: border-box;
+}
+.phone-badge.phone-pop { animation: phone-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-tab-add::before, .phone-tab.phone-pop svg, .phone-badge.phone-pop { animation: none; }
+  .phone-tab-label, .phone-tab-add, .phone-tab-add svg { transition: none; }
+}
 
 /* ── Study, both screens ─────────────────────────────────────────────────── */
 :root[data-edition="phone"] main { padding: 0 14px; }
@@ -543,7 +622,7 @@
 :root[data-edition="phone"] .deck-nav-item.active { background: var(--surface); color: var(--text); }
 
 /* ── Toasts above the bottom bar. ────────────────────────────────────────── */
-:root[data-edition="phone"] .toast-container { bottom: calc(var(--nav-h) + 12px + env(safe-area-inset-bottom)) !important; }
+:root[data-edition="phone"] .toast-container { bottom: calc(var(--dock-room) + 12px + env(safe-area-inset-bottom)) !important; }
 :root[data-phone-screen="player"][data-phone-view="study"] .toast-container { bottom: calc(44px + env(safe-area-inset-bottom)) !important; top: auto; }
 
 /* ── Moving between screens: the page turns over like a flashcard
