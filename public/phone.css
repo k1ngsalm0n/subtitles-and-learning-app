@@ -121,7 +121,7 @@
 
 /* ── Bottom dock: a floating glass bar. Home and Cards open into a pill with
    their name when chosen, Cards carries the number due, and ＋ sits raised
-   above the bar, glowing, with a slow shimmer round its rim. ──────────── */
+   above the bar, glowing. ──────────── */
 .phone-nav {
   position: fixed;
   left: 14px;
@@ -195,16 +195,8 @@
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
 .phone-tab-add svg { position: relative; width: 28px; height: 28px; stroke-width: 2.6; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
-.phone-tab-add::before {
-  content: "";
-  position: absolute;
-  inset: -40%;
-  background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, 0.55) 80%, transparent 90%);
-  animation: phone-shimmer 5s linear infinite;
-}
 :root[data-edition="phone"] .phone-tab-add:active { transform: scale(0.9); }
 .phone-tab-add:active svg { transform: rotate(90deg); }
-@keyframes phone-shimmer { to { transform: rotate(1turn); } }
 
 /* Cards due. */
 .phone-badge {
@@ -225,7 +217,7 @@
 .phone-badge.phone-pop { animation: phone-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 
 @media (prefers-reduced-motion: reduce) {
-  .phone-tab-add::before, .phone-tab.phone-pop svg, .phone-badge.phone-pop { animation: none; }
+  .phone-tab.phone-pop svg, .phone-badge.phone-pop { animation: none; }
   .phone-tab-label, .phone-tab-add, .phone-tab-add svg { transition: none; }
 }
 
