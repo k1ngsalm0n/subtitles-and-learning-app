@@ -1869,7 +1869,7 @@ async function renderComputerSettings() {
   out.textContent = !linked
     ? "Not linked. Links can't be imported; videos from this phone still can."
     : status.reachable
-      ? `Linked to ${status.name || host}. Paste a link beside the folder button to import it.`
+      ? `Linked to ${status.name || host}. Paste a video link on Home to import it.`
       : `Linked to ${host}, which doesn't answer right now. ${status.error || ""}`.trim();
 }
 

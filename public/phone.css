@@ -259,6 +259,9 @@
 /* ── Home: a feed of big cards. ──────────────────────────────────────────── */
 :root[data-phone-screen="library"] :is(.media-pane, .transcript-pane) { display: none; }
 :root[data-edition="phone"] .url-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 0; padding-top: 2px; border-top: 0; }
+/* The row's input is `flex: 1 1 180px` for a row; stacked, that 180px became
+   its height, and the link box (linked to a computer) stood 180px tall. */
+:root[data-edition="phone"] .url-row input { flex: 0 0 auto; }
 :root[data-edition="phone"] #videoBrowse { display: none; }
 :root[data-edition="phone"] .source-status-row:has(.source-status:empty) { display: none; }
 .phone-empty {
