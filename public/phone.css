@@ -126,6 +126,10 @@
   stroke-linejoin: round;
 }
 
+/* Android paints a flat blue box on whatever is tapped, and sometimes leaves
+   it there; the phone's own controls show a tap themselves. */
+:root[data-edition="phone"] { -webkit-tap-highlight-color: transparent; }
+
 /* ── Bottom dock: a floating glass bar. Home and Cards open into a pill with
    their name when chosen, Cards carries the number due, and ＋ sits raised
    above the bar, glowing, with a slow shimmer round its rim. ──────────── */
