@@ -1111,7 +1111,20 @@ bidirectional maximum matching; 99.6% of 2,070 characters from the reader's
 videos read as pypinyin does, neutral tones and 一/不 sandhi aside), and
 IndexedDB for saved videos and their files (`store.mjs`). The reader's own
 Groq key lives in localStorage (`stele.phone.llm`) and goes only to Groq.
-What needs a computer answers 404 and is hidden (`.computer-only`); backups,
+**Links go through the reader's computer** (`phone/remote.mjs`,
+`server/link.mjs`): yt-dlp can't run in a page, so 📱 → *Phone edition* shows
+a QR code of the phone edition's address (`STELE_PHONE_URL`, else the git
+remote's GitHub Pages one) with `#link=` the ts.net address and a **link
+token** — the hash never reaches GitHub, and the page drops it from the
+address bar. A pasted link is then posted to the computer with `X-Stele-Link`
+(gate.mjs rule 4: tailnet only, `LINK_ROUTES` only — import-url, a library
+entry, its `/videos/` file, `/api/link` — CORS `*` with no credentials, and
+preflights answered), its progress passed through, and the entry and video
+copied into IndexedDB, so it opens with the computer off. The link token is
+its own file (`link-token`; delete it to un-link every phone), apart from the
+pairing token, which opens the whole API. `<html data-linked="yes">` shows
+the link box (`.link-import`); Settings → Your computer checks and unlinks.
+What else needs a computer answers 404 and is hidden (`.computer-only`); backups,
 sync and locating don't start. Data moves between devices by Export/Import.
 `scripts/serve-phone.mjs` serves a build like GitHub Pages (no CSP — the
 computer's `connect-src 'self'` would block Groq); `browser-tests/

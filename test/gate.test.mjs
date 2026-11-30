@@ -14,8 +14,12 @@ import {
   pairToken,
   pairTokenFile,
   forgetPairToken,
+  linkToken,
+  linkTokenFile,
+  isLinkRoute,
   PAIR_COOKIE,
 } from "../server/gate.mjs";
+import { pagesUrl, linkUrl } from "../server/link.mjs";
 
 const PORT = 3000;
 const TS = "pc.tail1.ts.net";
@@ -203,4 +207,113 @@ test("a chosen video's bytes may be posted as they are, from the app's own page 
     opts,
   );
   assert.equal(cross.status, 403);
+});
+
+// ---- The phone edition, linked (rule 4) -----------------------------------
+
+const LINK = "b".repeat(43);
+const linked = { ...opts, linkToken: LINK };
+// What arrives through `tailscale serve` from the phone edition's page.
+const fromPages = { host: TS, "x-forwarded-for": "100.1.2.3", origin: "https://someone.github.io" };
+const ID = "0123456789abcdef0123456789abcdef";
+
+test("only link import, a saved video and its file are link routes", () => {
+  assert.ok(isLinkRoute("POST", "/api/import-url"));
+  assert.ok(isLinkRoute("GET", `/api/library/${ID}`));
+  assert.ok(isLinkRoute("GET", `/videos/${ID}.mp4`));
+  assert.ok(isLinkRoute("GET", "/api/link"));
+  assert.ok(!isLinkRoute("DELETE", `/api/library/${ID}`), "deleting stays the paired page's");
+  assert.ok(!isLinkRoute("GET", "/api/library/../../etc"));
+  assert.ok(!isLinkRoute("GET", "/videos/../secret.mp4"));
+  for (const path of ["/api/llm", "/api/cookies", "/api/backup", "/api/sync", "/api/import-file", "/api/tailscale"]) {
+    assert.ok(!isLinkRoute("GET", path) && !isLinkRoute("POST", path), path);
+  }
+});
+
+test("a linked phone edition may import a link and fetch the result, from another site", () => {
+  const h = { ...fromPages, "x-stele-link": LINK };
+  const post = checkRequest(req("POST", "/api/import-url", { ...h, ...json }), linked);
+  assert.deepEqual(post, { ok: true, cors: true });
+  assert.ok(checkRequest(req("GET", `/api/library/${ID}`, h), linked).ok);
+  assert.ok(checkRequest(req("GET", `/videos/${ID}.webm`, h), linked).ok);
+  assert.equal(checkRequest(req("POST", "/api/import-url", h), linked).status, 415, "still JSON only");
+});
+
+test("the link token opens nothing else", () => {
+  const h = { ...fromPages, "x-stele-link": LINK };
+  for (const [method, path] of [["GET", "/api/cookies"], ["POST", "/api/llm"], ["GET", "/api/llm"], ["DELETE", `/api/library/${ID}`], ["POST", "/api/sync"]]) {
+    const verdict = checkRequest(req(method, path, { ...h, ...json }), linked);
+    assert.equal(verdict.ok, false, `${method} ${path}`);
+    assert.equal(verdict.status, 403, `${method} ${path}`);
+  }
+});
+
+test("a wrong or missing link token is refused, readably", () => {
+  const wrong = checkRequest(req("POST", "/api/import-url", { ...fromPages, ...json, "x-stele-link": "c".repeat(43) }), linked);
+  assert.equal(wrong.status, 403);
+  assert.ok(wrong.cors, "the phone can read why");
+  assert.match(wrong.error, /Link it again/);
+  assert.equal(checkRequest(req("POST", "/api/import-url", { ...fromPages, ...json, "x-stele-link": "" }), linked).status, 403);
+  assert.equal(checkRequest(req("POST", "/api/import-url", { ...fromPages, ...json, "x-stele-link": LINK }), opts).status, 403, "no token on file, nothing matches");
+  // No header: the ordinary rules, and another site's page is refused.
+  assert.equal(checkRequest(req("POST", "/api/import-url", { ...fromPages, ...json }), linked).status, 403);
+});
+
+test("a preflight for a link route is answered; any other is not", () => {
+  const pre = (path, method = "POST") => checkRequest(req("OPTIONS", path, { ...fromPages, "access-control-request-method": method }), linked);
+  assert.equal(pre("/api/import-url").preflight, true);
+  assert.equal(pre(`/videos/${ID}.mp4`, "GET").preflight, true);
+  assert.ok(!pre("/api/llm").preflight);
+  assert.ok(!pre(`/api/library/${ID}`, "DELETE").preflight);
+});
+
+test("links are a tailnet thing: on loopback the header changes nothing", () => {
+  const verdict = checkRequest(
+    req("POST", "/api/import-url", { host: "localhost:3000", origin: "https://someone.github.io", "x-stele-link": LINK, ...json }),
+    linked,
+  );
+  assert.equal(verdict.status, 403);
+});
+
+test("the link token is its own file, apart from the pairing token", async () => {
+  const home = await mkdtemp(join(tmpdir(), "stele-link-"));
+  const before = process.env.STELE_PREFS_DIR;
+  process.env.STELE_PREFS_DIR = home;
+  try {
+    forgetPairToken();
+    const link = await linkToken();
+    const pair = await pairToken();
+    assert.notEqual(link, pair);
+    assert.equal((await readFile(linkTokenFile(), "utf8")).trim(), link);
+    assert.equal((await stat(linkTokenFile())).mode & 0o777, 0o600);
+  } finally {
+    forgetPairToken();
+    if (before === undefined) delete process.env.STELE_PREFS_DIR;
+    else process.env.STELE_PREFS_DIR = before;
+  }
+});
+
+test("the phone edition's address comes from the GitHub remote", () => {
+  assert.equal(pagesUrl("git@github.com:Someone/stele.git"), "https://someone.github.io/stele/");
+  assert.equal(pagesUrl("https://github.com/someone/stele"), "https://someone.github.io/stele/");
+  assert.equal(pagesUrl("https://gitlab.com/someone/stele.git"), "");
+  assert.equal(pagesUrl(""), "");
+});
+
+test("the link QR code carries the computer's address and the token in the hash", async () => {
+  const home = await mkdtemp(join(tmpdir(), "stele-link-"));
+  const before = process.env.STELE_PREFS_DIR;
+  process.env.STELE_PREFS_DIR = home;
+  try {
+    forgetPairToken();
+    const url = await linkUrl(`https://${TS}/`, { phoneUrl: "https://someone.github.io/stele/" });
+    const [page, hash] = url.split("#link=");
+    assert.equal(page, "https://someone.github.io/stele/");
+    assert.deepEqual(JSON.parse(Buffer.from(hash, "base64url").toString()), { u: `https://${TS}`, t: await linkToken() });
+    assert.equal(await linkUrl(`https://${TS}/`, { phoneUrl: "" }), "");
+  } finally {
+    forgetPairToken();
+    if (before === undefined) delete process.env.STELE_PREFS_DIR;
+    else process.env.STELE_PREFS_DIR = before;
+  }
 });

@@ -22,6 +22,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { sendJson, readJsonBody, runCommand } from "./util.mjs";
 import { pairToken, PAIR_PARAM, isProxied } from "./gate.mjs";
+import { linkUrl } from "./link.mjs";
 
 // STELE_TAILSCALE_BIN points at another binary — the tests and the sandbox
 // use a stand-in, since the reader's real tailnet is already set up.
@@ -224,7 +225,7 @@ export async function handleTailscale(req, res, { port }) {
   if (req.method === "GET") {
     const status = await tailscaleStatus(port);
     if (status.dnsName) knownName = status.dnsName;
-    const pair = here === "computer" && status.url ? { pairUrl: await pairUrl(status.url) } : {};
+    const pair = here === "computer" && status.url ? { pairUrl: await pairUrl(status.url), linkUrl: await linkUrl(status.url) } : {};
     sendJson(res, 200, { ...status, ...pair, here });
     return;
   }
@@ -254,6 +255,6 @@ export async function handleTailscale(req, res, { port }) {
   const result = await act();
   const status = await tailscaleStatus(port);
   if (status.dnsName) knownName = status.dnsName;
-  const pair = status.url ? { pairUrl: await pairUrl(status.url) } : {};
+  const pair = status.url ? { pairUrl: await pairUrl(status.url), linkUrl: await linkUrl(status.url) } : {};
   sendJson(res, result.ok ? 200 : 409, { ...result, status: { ...status, ...pair, here } });
 }

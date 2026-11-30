@@ -70,7 +70,7 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertIn("Choose a video", page.evaluate("getComputedStyle(document.querySelector('#videoBrowse'), '::after').content"))
         page.locator('button.nav-tab[data-view="settings"]').tap()
         pages = page.evaluate("[...document.querySelectorAll('.settings-wheel [role=option], .settings-wheel li')].map(e => e.textContent.trim()).filter(Boolean)")
-        self.assertEqual(pages, ["Appearance", "Your data", "Groq key"])
+        self.assertEqual(pages, ["Appearance", "Your data", "Groq key", "Your computer"])
 
     def test_pinyin_and_word_cuts_come_from_the_dictionary_in_the_page(self):
         page, groq = self.phone()

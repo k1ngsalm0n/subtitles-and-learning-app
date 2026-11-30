@@ -236,6 +236,28 @@ function getTheApp() {
   );
 }
 
+// The phone edition (no server; on GitHub Pages) can't download from YouTube.
+// Scanning this links it to this computer, which imports links for it
+// (server/link.mjs). Folded away: most readers use the big code above.
+function phoneEdition(status) {
+  if (!status.linkUrl) return null;
+  // Full size: it carries the token, so it's denser than the code above.
+  const qr = h("div", { class: "phone-qr", role: "img", "aria-label": "QR code linking the phone edition to this computer" });
+  qr.innerHTML = qrSvg(status.linkUrl);
+  return h(
+    "details",
+    { class: "phone-get-app" },
+    h("summary", {}, h("strong", {}, "Phone edition"), " — import links with this computer"),
+    h(
+      "ol",
+      { class: "phone-steps" },
+      h("li", {}, "Scan this with the phone. It opens the phone edition, linked to this computer."),
+      h("li", {}, "Paste a video link there: this computer imports it and the phone keeps a copy, to study with the computer off."),
+    ),
+    qr,
+  );
+}
+
 function showReady(status) {
   stopPolling();
   // The code and the copied link carry the pairing token (server/gate.mjs): a
@@ -251,6 +273,7 @@ function showReady(status) {
     h("p", { class: "phone-hint" }, "Open the ", h("strong", {}, "Tailscale"), " app on your phone first, then scan this with the camera."),
     deviceList(status.peers),
     !phoneOnline && getTheApp(),
+    phoneEdition(status),
   );
   // Waiting on the phone: once it shows up online, redraw without the help.
   if (!phoneOnline) pollUntil((s) => (s.peers || []).some((p) => p.online));

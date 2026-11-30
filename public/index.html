@@ -1655,6 +1655,7 @@ rt {
 .phone-start { display: grid; gap: 6px; justify-items: start; }
 .phone-get-app { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .phone-get-app h3 { font-size: 15px; }
+.phone-get-app summary { cursor: pointer; }
 .phone-get-app-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .phone-get-app-row .phone-steps { flex: 1 1 180px; min-width: 0; }
 .phone-qr.phone-qr-small { width: 112px; margin: 0; border-radius: 8px; flex: 0 0 auto; }
@@ -2894,6 +2895,11 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
 /* The folder button is the phone's only way in, so it says what it does. */
 :root[data-edition="phone"] #videoBrowse { width: auto; flex: 1 1 auto; gap: 8px; padding: 0 14px; }
 :root[data-edition="phone"] #videoBrowse::after { content: "Choose a video"; }
+/* Linked to a computer (phone/remote.mjs), the phone imports links through
+   it: the link box comes back and the folder button shrinks to its icon. */
+:root[data-edition="phone"]:not([data-linked="yes"]) .link-import { display: none !important; }
+:root[data-edition="phone"][data-linked="yes"] #videoBrowse { width: 40px; flex: 0 0 auto; padding: 0; }
+:root[data-edition="phone"][data-linked="yes"] #videoBrowse::after { content: none; }
     </style>
     <script>
       // Apply the last-open tab before the first paint. main.mjs restores it
@@ -3073,7 +3079,7 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
               <input id="videoInput" type="file" accept="video/*" hidden />
             </div>
             <div class="url-row">
-              <input id="sourceUrl" class="computer-only" type="text" inputmode="url" placeholder="Paste one or more video links" />
+              <input id="sourceUrl" class="link-import" type="text" inputmode="url" placeholder="Paste one or more video links" />
               <button id="videoBrowse" class="icon-only" type="button"
                       title="Open a video from your files"
                       aria-label="Open a video from your files">
@@ -3082,7 +3088,7 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
                   <path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4l2 2.5h7A1.5 1.5 0 0 1 19 10v7.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 3 17.5z" />
                 </svg>
               </button>
-              <button id="queueUrl" class="computer-only" type="button" title="Add to the queue — imports run one at a time in the background">Import</button>
+              <button id="queueUrl" class="link-import" type="button" title="Add to the queue — imports run one at a time in the background">Import</button>
               <!-- Takes the URL box's place in Images mode: the row stays, so
                    the panel keeps its height and nothing shifts. -->
               <button id="imageBrowse" type="button" hidden>Choose a file…</button>
@@ -3257,6 +3263,17 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
             <p id="groqState" class="data-note"></p>
             <div class="settings-actions">
               <button id="groqSetup" type="button">Set up Groq</button>
+            </div>
+          </section>
+
+          <section class="panel settings-page phone-only" data-page="computer">
+            <h2>Your computer</h2>
+            <p class="muted data-note">A phone can't download from YouTube and other sites. Linked to your computer running Stele, it can: a pasted link is imported there, over Tailscale, and the video and its subtitles are copied to this phone, so you can study them with the computer off.</p>
+            <p id="computerState" class="data-note" role="status" aria-live="polite"></p>
+            <p id="computerHowTo" class="muted data-note">To link: on the computer, press 📱 and scan the <strong>Phone edition</strong> code with this phone's camera. Tailscale has to be on on both.</p>
+            <div class="settings-actions">
+              <button id="computerCheck" type="button">Check again</button>
+              <button id="computerUnlink" type="button" hidden>Unlink</button>
             </div>
           </section>
 

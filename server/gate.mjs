@@ -31,7 +31,16 @@
 //    without that cookie is refused. Otherwise every device on the tailnet —
 //    which can be shared with other people — would have the whole API.
 //
-// Pure apart from the token file, so the decisions are tested without a
+// 4. The phone edition (a copy of the page on GitHub Pages, no server) can be
+//    *linked* to this computer to import links here, since yt-dlp can't run
+//    in a browser. It arrives from another site, so it can't carry the
+//    pairing cookie and its Origin never matches: it sends a second token
+//    in an X-Stele-Link header instead, which opens only LINK_ROUTES —
+//    import a link, read a saved video's subtitles, fetch its file. Never
+//    /api/llm, cookies, backups or cards. Only over the tailnet, and a CORS
+//    preflight for those routes is answered so a browser lets it through.
+//
+// Pure apart from the token files, so the decisions are tested without a
 // server (test/gate.test.mjs).
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
@@ -41,6 +50,7 @@ import { dir } from "./prefs.mjs";
 
 export const PAIR_COOKIE = "stele_pair";
 export const PAIR_PARAM = "pair";
+export const LINK_HEADER = "x-stele-link";
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 // Bodies that aren't JSON, by path. Their handlers check what they were sent:
 // the image's type (ocr.mjs), the chosen file's name (import.mjs).
@@ -105,13 +115,46 @@ export function tokenMatches(given, token) {
 
 const refuse = (status, error) => ({ ok: false, status, error });
 
+// What a linked phone edition may ask for (rule 4), by method and path.
+const LINK_ROUTES = [
+  ["POST", /^\/api\/import-url$/],
+  ["GET", /^\/api\/library\/[0-9a-f]{32}$/],
+  ["GET", /^\/videos\/[0-9a-f]{32}\.[A-Za-z0-9]{2,5}$/],
+  ["GET", /^\/api\/link$/],
+];
+
+// `method` is the request's, or for a preflight the one it asks about.
+export function isLinkRoute(method, pathname) {
+  return LINK_ROUTES.some(([m, re]) => m === method && re.test(pathname));
+}
+
+// Every reply on a link route carries these, refusals too, so the phone can
+// read why it was turned away instead of seeing "couldn't connect". No
+// credentials ride along (the token is a header), so "*" is enough.
+export const LINK_CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Expose-Headers": "Content-Length",
+};
+export const LINK_PREFLIGHT = {
+  ...LINK_CORS,
+  "Access-Control-Allow-Methods": "GET, POST",
+  "Access-Control-Allow-Headers": "Content-Type, X-Stele-Link",
+  // Chrome asks before a public site reaches a private address (Tailscale's
+  // 100.x); this is the answer it wants.
+  "Access-Control-Allow-Private-Network": "true",
+  "Access-Control-Max-Age": "600",
+};
+
 // What to do with a request. `tailnetName` is this machine's ts.net name, or
 // "" when it isn't on a tailnet; `token` the pairing token.
 //
 // -> { ok: true }
 //  | { ok: false, status, error }
 //  | { ok: false, redirect, setCookie }   (a valid ?pair=: trade it for a cookie)
-export function checkRequest(req, { port, tailnetName = "", token = "" }) {
+// A linked phone's request also gets `cors: true` (or `preflight: true`, to be
+// answered with LINK_PREFLIGHT and nothing else); a refusal on a link route
+// gets `cors: true` too.
+export function checkRequest(req, { port, tailnetName = "", token = "", linkToken = "" }) {
   const method = String(req.method || "GET").toUpperCase();
   const host = req.headers?.host;
   const proxied = isProxied(req);
@@ -127,6 +170,20 @@ export function checkRequest(req, { port, tailnetName = "", token = "" }) {
   const url = new URL(req.url || "/", "http://x");
 
   if (tailnet) {
+    const asked = method === "OPTIONS" ? String(req.headers?.["access-control-request-method"] || "").toUpperCase() : method;
+    if (isLinkRoute(asked, url.pathname)) {
+      // A preflight carries no token (browsers send none of the request's own
+      // headers), and does nothing but say which headers may follow.
+      if (method === "OPTIONS") return { ok: false, preflight: true };
+      const given = req.headers?.[LINK_HEADER];
+      if (given !== undefined) {
+        if (!tokenMatches(given, linkToken)) {
+          return { ...refuse(403, "Your computer doesn't know this phone any more. Link it again from the computer: 📱 → Phone edition."), cors: true };
+        }
+        if (method === "POST" && !isJson(req)) return { ...refuse(415, "Send JSON."), cors: true };
+        return { ok: true, cors: true };
+      }
+    }
     const offered = url.searchParams.get(PAIR_PARAM);
     if (offered !== null) {
       if (method !== "GET" || !tokenMatches(offered, token)) {
@@ -173,11 +230,12 @@ export function checkRequest(req, { port, tailnetName = "", token = "" }) {
     }
   }
 
-  if (method === "POST" && !NOT_JSON.has(url.pathname)) {
-    const type = String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase();
-    if (type !== "application/json") return refuse(415, "Send JSON.");
-  }
+  if (method === "POST" && !NOT_JSON.has(url.pathname) && !isJson(req)) return refuse(415, "Send JSON.");
   return { ok: true };
+}
+
+function isJson(req) {
+  return String(req.headers?.["content-type"] || "").split(";")[0].trim().toLowerCase() === "application/json";
 }
 
 // The pairing token, made once and kept beside the settings (0600), so a
@@ -189,8 +247,16 @@ export function pairTokenFile() {
   return path.join(dir(), "pair-token");
 }
 
-export async function pairToken() {
-  const file = pairTokenFile();
+// The phone edition's (rule 4): its own file, so un-linking (deleting it)
+// leaves paired browsers paired, and the other way round.
+export function linkTokenFile() {
+  return path.join(dir(), "link-token");
+}
+
+export const pairToken = () => storedToken(pairTokenFile());
+export const linkToken = () => storedToken(linkTokenFile());
+
+async function storedToken(file) {
   if (tokens.has(file)) return tokens.get(file);
   let token = "";
   try {
