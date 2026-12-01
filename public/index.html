@@ -2842,6 +2842,9 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
     left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none;
     max-height: 80dvh; border-radius: 18px 18px 0 0; border-bottom: 0;
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    /* Not the centred pop: its translate(-50%, -50%) threw the panel into
+       the top-left corner for a moment before it settled at the bottom. */
+    animation: sheet-up 0.18s ease-out;
   }
 
   /* The word pop-up rises from the bottom, where a thumb already is, rather

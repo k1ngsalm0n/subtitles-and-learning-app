@@ -3,7 +3,10 @@
 // ＋ in the bar to add one; a video plays full screen with its line written
 // big over the picture, words tapped right there; swipe up or down for the
 // next or previous line, and the buttons down the side replay the line, slow
-// it, hide the pinyin, save it, or list its new words. Reviews take a swipe:
+// or speed it (½× steps), hide the pinyin, save it, or list its new words.
+// The transcript under the picture scrolls: the spoken line is followed, a
+// scroll away stops following and pauses, and ▶ then starts from the line
+// scrolled to. Reviews take a swipe:
 // left Forgot, right Got it. phone.css draws it; this module adds the few
 // elements it needs and keeps <html data-phone-screen="library|player"> and
 // the tabs in step with the app.
@@ -16,6 +19,16 @@
 // buttons a computer uses (→ next line, R replay, Save Line, "N new words").
 
 import { state } from "../state.mjs";
+import { createThumbs } from "./thumbs.mjs";
+
+// Playback speed, in the half steps the Slow and Fast buttons take.
+export const SPEEDS = [0.5, 1, 1.5, 2];
+export function stepSpeed(rate, dir) {
+  const at = SPEEDS.findIndex((s) => Math.abs(s - rate) < 0.01);
+  const i = at < 0 ? SPEEDS.indexOf(1) : at;
+  return SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + dir))];
+}
+const speedLabel = (rate) => `${String(rate).replace(/^0\./, ".")}×`;
 
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const ICONS = {
@@ -28,6 +41,7 @@ const ICONS = {
   groq: svg('<circle cx="8" cy="12" r="3.5"/><path d="M11.5 12H20M17 12v3M20 12v2.5"/>'),
   computer: svg('<rect x="4.5" y="5" width="15" height="10" rx="1.5"/><path d="M2.5 19h19"/>'),
   replay: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
+  fast: svg('<path d="M4 7l6 5-6 5z"/><path d="M12 7l6 5-6 5z"/><path d="M20.5 6.5v11"/>'),
   slow: svg('<path d="M3 16.5h13.5a3.5 3.5 0 0 0 0-7c-1 0-1.8.3-2.5.9"/><path d="M5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M19.5 9.6l1.6-1.6"/>'),
   pinyin: svg('<path d="M8 5.5h8"/><circle cx="11" cy="14.5" r="4.5"/><path d="M15.5 10v9"/>'),
   save: svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
@@ -58,10 +72,14 @@ export function setupPhoneShell(doc = globalThis.document) {
   // ── Top bar (Home, Cards, Settings): back, title, languages, ⚙.
   const back = el(doc, "button", { id: "phoneBack", class: "phone-back", type: "button", "aria-label": "Back" }, "‹");
   const title = el(doc, "span", { id: "phoneTitle", class: "phone-title" }, "Stele");
+  const titleSub = el(doc, "small", { id: "phoneTitleSub", class: "phone-title-sub" });
+  const mark = el(doc, "span", { class: "phone-mark", "aria-hidden": "true" });
+  mark.innerHTML = $(".brand-mark")?.innerHTML || "";
+  const heading = el(doc, "div", { class: "phone-heading" }, mark, el(doc, "div", { class: "phone-heading-text" }, title, titleSub));
   const langs = el(doc, "button", { id: "phoneLangs", class: "phone-chip", type: "button", "aria-expanded": "false", title: "Languages" });
   const gear = el(doc, "button", { id: "phoneSettings", class: "phone-icon", type: "button", "aria-label": "Settings" });
   gear.innerHTML = ICONS.settings;
-  topbar.prepend(back, title);
+  topbar.prepend(back, heading);
   topbar.append(langs, gear);
 
   // ── Bottom bar: Home, a big ＋, Cards.
@@ -89,12 +107,17 @@ export function setupPhoneShell(doc = globalThis.document) {
   const stage = el(doc, "div", { class: "phone-stage" });
   const stageBack = el(doc, "button", { id: "phoneStageBack", class: "phone-pill", type: "button", "aria-label": "Back to your videos" });
   const subsToggle = el(doc, "button", { id: "phoneSubs", class: "phone-pill", type: "button", "aria-pressed": "true", title: "Show the translation" }, "中 / EN");
-  const top = el(doc, "div", { class: "phone-stage-top" }, stageBack, subsToggle);
+  // 简 / 繁: the transcript's own script switch (#zhScriptToggle, in the
+  // toolbar a phone doesn't show), pressed from here.
+  const scriptToggle = el(doc, "button", { id: "phoneScript", class: "phone-pill phone-script", type: "button" });
+  scriptToggle.innerHTML = '<span lang="zh-Hans">简</span><span lang="zh-Hant">繁</span>';
+  const top = el(doc, "div", { class: "phone-stage-top" }, stageBack, el(doc, "div", { class: "phone-stage-right" }, scriptToggle, subsToggle));
   const side = el(doc, "div", { class: "phone-side" });
   const sideButtons = {};
-  for (const [name, label] of [["replay", "Replay"], ["slow", "Slow"], ["pinyin", "Pinyin"], ["save", "Save"], ["words", "Words"]]) {
+  for (const [name, label] of [["replay", "Replay"], ["slow", "Slow"], ["fast", "Fast"], ["pinyin", "Pinyin"], ["save", "Save"], ["words", "Words"]]) {
     const button = el(doc, "button", { type: "button", class: "phone-side-button", "data-side": name, "aria-label": label });
     button.innerHTML = `<i>${ICONS[name]}</i><span>${label}</span>`;
+    button.dataset.label = label;
     sideButtons[name] = button;
     side.append(button);
   }
@@ -129,6 +152,10 @@ export function setupPhoneShell(doc = globalThis.document) {
     root.dataset.phoneView = view;
     for (const tab of nav.children) tab.classList.toggle("on", tab.dataset.tab === view);
     title.textContent = view === "cards" ? "Cards" : view === "settings" ? "Settings" : "Stele";
+    const ready = (state.sources || []).filter((s) => s.status === "ready").length;
+    const dueNow = Number($("#reviewDue")?.textContent) || 0;
+    titleSub.textContent =
+      view === "cards" ? (dueNow ? `${dueNow} to review` : "All caught up") : view === "settings" ? "" : ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Learn from any video";
     stageBack.textContent = `‹  ${currentTitle()}`;
     const lines = state.subtitles?.length || 0;
     resume.innerHTML = "";
@@ -137,6 +164,8 @@ export function setupPhoneShell(doc = globalThis.document) {
       el(doc, "span", { class: "phone-reel-text" }, el(doc, "b", {}, currentTitle()), el(doc, "small", {}, `Continue · ${lines} lines`)),
     );
     resume.hidden = !lines;
+    paintThumbs();
+    syncScript();
     empty.hidden = Boolean($("#videoList") && !$("#videoList").hidden);
     const count = Number($("#reviewDue")?.textContent) || 0;
     const shown = count > 99 ? "99+" : String(count);
@@ -224,9 +253,9 @@ export function setupPhoneShell(doc = globalThis.document) {
     if (action === "replay") key("r");
     if (action === "save") $("#saveLine")?.click();
     if (action === "words") $("#newWordCount")?.click();
-    if (action === "slow" && video) {
-      video.playbackRate = video.playbackRate < 1 ? 1 : 0.7;
-      sideButtons.slow.classList.toggle("on", video.playbackRate < 1);
+    if ((action === "slow" || action === "fast") && video) {
+      video.playbackRate = stepSpeed(video.playbackRate, action === "slow" ? -1 : 1);
+      showSpeed();
     }
     if (action === "pinyin") {
       const off = root.dataset.phonePinyin !== "off";
@@ -235,6 +264,84 @@ export function setupPhoneShell(doc = globalThis.document) {
     }
   });
   sideButtons.pinyin.classList.add("on");
+  // The button that took the speed away from normal shows it: Slow ".5×",
+  // Fast "1.5×" or "2×"; at normal both read their names.
+  function showSpeed() {
+    const rate = video?.playbackRate || 1;
+    for (const [name, on] of [["slow", rate < 1], ["fast", rate > 1]]) {
+      const button = sideButtons[name];
+      button.classList.toggle("on", on);
+      button.querySelector("span").textContent = on ? speedLabel(rate) : button.dataset.label;
+      button.setAttribute("aria-label", on ? `${button.dataset.label}: ${speedLabel(rate)} speed` : `${button.dataset.label}er`);
+    }
+    sideButtons.slow.disabled = rate <= SPEEDS[0];
+    sideButtons.fast.disabled = rate >= SPEEDS.at(-1);
+  }
+  video?.addEventListener("ratechange", showSpeed);
+  showSpeed();
+
+  // 简 / 繁 mirrors the app's own switch, which hides itself for a
+  // transcript that isn't Chinese.
+  const zh = $("#zhScriptToggle");
+  function syncScript() {
+    scriptToggle.hidden = !zh || zh.hidden;
+    const simp = $("#zhSimp")?.classList.contains("active");
+    scriptToggle.dataset.showing = simp ? "simp" : "trad";
+    scriptToggle.setAttribute("aria-label", zh?.getAttribute("aria-label") || "Simplified or Traditional");
+  }
+  scriptToggle.addEventListener("click", () => {
+    zh?.click();
+    syncScript();
+  });
+  if (zh) observer0(zh, syncScript);
+
+  // ── The transcript under the picture scrolls. Scrolling it is reading:
+  // ui.mjs stops following and pauses (watchTranscriptScroll), and the line
+  // at the top of the box — where the spoken line sits — is marked. Pressing
+  // play then starts from that line rather than dragging the reader back.
+  const transcriptBox = $("#transcript");
+  let aiming = false;
+  const aimLine = () => {
+    if (!transcriptBox) return null;
+    const top = transcriptBox.getBoundingClientRect().top + 12;
+    for (const line of transcriptBox.querySelectorAll(".line")) {
+      const box = line.getBoundingClientRect();
+      // The first line at least half in view.
+      if (box.bottom - box.height / 2 > top) return line;
+    }
+    return null;
+  };
+  const markAim = () => {
+    const line = aiming ? aimLine() : null;
+    for (const old of transcriptBox.querySelectorAll(".line.phone-aim")) if (old !== line) old.classList.remove("phone-aim");
+    line?.classList.add("phone-aim");
+  };
+  const startAiming = () => {
+    if (root.dataset.phoneScreen !== "player") return;
+    aiming = true;
+    requestAnimationFrame(markAim);
+  };
+  transcriptBox?.addEventListener("touchmove", startAiming, { passive: true });
+  transcriptBox?.addEventListener("wheel", startAiming, { passive: true });
+  transcriptBox?.addEventListener("scroll", () => aiming && markAim(), { passive: true });
+  // A line or word tapped is a place chosen: no aim to keep.
+  transcriptBox?.addEventListener("click", () => {
+    aiming = false;
+    markAim();
+  });
+  if (video) {
+    const play = video.play.bind(video);
+    video.play = function () {
+      if (aiming) {
+        const line = aimLine();
+        const cue = line && state.subtitles?.[Number(line.dataset.index)];
+        aiming = false;
+        markAim();
+        if (cue && Number.isFinite(cue.start) && line !== transcriptBox.querySelector(".line.active")) video.currentTime = cue.start;
+      }
+      return play();
+    };
+  }
   video?.addEventListener("timeupdate", () => {
     const done = video.duration ? (video.currentTime / video.duration) * 100 : 0;
     bar.firstChild.style.width = `${done}%`;
@@ -252,12 +359,13 @@ export function setupPhoneShell(doc = globalThis.document) {
   });
 
   // A tap on the picture plays or pauses; a swipe up is the next line, down
-  // the one before. Over the subtitle, a tap is the word's.
+  // the one before. The transcript scrolls by itself, and a tap there is the
+  // word's or the line's.
   let start = null;
   const surface = (target) =>
     root.dataset.phoneScreen === "player" &&
     currentView() === "study" &&
-    target.closest?.(".media-pane, .transcript-pane") &&
+    target.closest?.(".media-pane") &&
     !target.closest(".phone-side, .phone-stage-top, .phone-progress, .word, button, input, .word-bubble");
   doc.addEventListener("pointerdown", (event) => {
     start = surface(event.target) ? { x: event.clientX, y: event.clientY, t: Date.now(), target: event.target } : null;
@@ -366,9 +474,74 @@ export function setupPhoneShell(doc = globalThis.document) {
     }
   }
 
+  // ── Notes ("… is ready. Open?") slide away with a finger, either side.
+  let fling = null;
+  doc.addEventListener("pointerdown", (event) => {
+    const toast = event.target.closest?.(".toast");
+    fling = toast && !event.target.closest("button") ? { toast, x: event.clientX, y: event.clientY, id: event.pointerId } : null;
+  });
+  doc.addEventListener("pointermove", (event) => {
+    if (!fling || event.pointerId !== fling.id) return;
+    const dx = event.clientX - fling.x;
+    fling.toast.style.transition = "none";
+    fling.toast.style.transform = `translateX(${dx}px)`;
+    fling.toast.style.opacity = String(Math.max(0.2, 1 - Math.abs(dx) / 260));
+  });
+  const settle = (event) => {
+    if (!fling || event.pointerId !== fling.id) return;
+    const { toast } = fling;
+    const dx = event.clientX - fling.x;
+    fling = null;
+    toast.style.transition = "transform .22s ease, opacity .22s ease";
+    if (Math.abs(dx) > 70 && event.type === "pointerup") {
+      toast.style.transform = `translateX(${Math.sign(dx) * 120}%)`;
+      toast.style.opacity = "0";
+      setTimeout(() => toast.remove(), 220);
+    } else {
+      toast.style.transform = "";
+      toast.style.opacity = "";
+    }
+  };
+  doc.addEventListener("pointerup", settle);
+  doc.addEventListener("pointercancel", settle);
+
+  // ── Pictures on Home (thumbs.mjs).
+  const thumbs = createThumbs();
+  let forgotten = false;
+  function paintThumbs() {
+    const sources = state.sources || [];
+    const paint = (node, source) => {
+      if (!node || !source) return;
+      const show = (url) => {
+        if (!url) return;
+        node.style.setProperty("--thumb", `url("${url}")`);
+        node.classList.add("has-thumb");
+      };
+      const known = thumbs.cached(source.libraryId);
+      if (known !== undefined) return show(known);
+      thumbs.thumbFor(source).then(show);
+    };
+    for (const row of doc.querySelectorAll("#videoList .video-row.video-ready")) {
+      paint(row, sources.find((s) => s.id === row.dataset.id));
+    }
+    const current = sources.find((s) => s.id === state.currentSourceId && s.status === "ready");
+    if (current) paint(resume, current);
+    else {
+      resume.classList.remove("has-thumb");
+      resume.style.removeProperty("--thumb");
+    }
+    if (!forgotten && sources.length) {
+      forgotten = true;
+      thumbs.forgetExcept(sources.map((s) => s.libraryId).filter(Boolean));
+    }
+  }
+
   // Keep the names and tabs right as the app changes underneath.
   for (const id of ["#translateFrom", "#translateTo"]) $(id)?.addEventListener("change", render);
   const observer = new MutationObserver(render);
+  function observer0(node, fn) {
+    new MutationObserver(fn).observe(node, { attributes: true, subtree: true, attributeFilter: ["hidden", "class", "aria-label"] });
+  }
   for (const tab of doc.querySelectorAll(".nav-tab")) observer.observe(tab, { attributes: true, attributeFilter: ["class"] });
   observer.observe(root, { attributes: true, attributeFilter: ["data-view"] });
   const list = $("#videoList");
