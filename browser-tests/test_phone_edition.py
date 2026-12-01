@@ -70,6 +70,8 @@ class PhoneEdition(PhoneEditionTestCase):
         page, _ = self.phone()
         page.wait_for_selector("#llmSetupDialog[open]")
         page.get_by_text("Not now").tap()
+        # Saved in the dialog's close event, which comes just after it hides.
+        page.wait_for_function("localStorage.getItem('stele.phone.llmNotNow') === '1'")
         page.reload()
         page.wait_for_selector("#transcript .line .word", state="attached")
         page.wait_for_timeout(1500)
@@ -83,6 +85,7 @@ class PhoneEdition(PhoneEditionTestCase):
         page, groq = self.phone()
         page.wait_for_selector("#llmSetupDialog[open]")
         page.get_by_text("Not now").tap()
+        page.wait_for_selector("#llmSetupDialog", state="hidden")
         page.set_input_files("#videoInput", CLIP)
         page.locator("#transcribeFile").tap()
         page.wait_for_selector("#llmSetupDialog[open]")
