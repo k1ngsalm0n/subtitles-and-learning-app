@@ -15,6 +15,7 @@
 
 import { cp, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,9 +26,25 @@ function arg(name, fallback) {
   return at > 0 && process.argv[at + 1] ? process.argv[at + 1] : fallback;
 }
 
+export const FULL_DICT = path.join(ROOT, "data", "cedict.u8");
+export const SEED_DICT = path.join(ROOT, "data", "cedict-seed.u8");
+
+// The full CC-CEDICT, downloaded now if this checkout hasn't got it. An app
+// built on the 66-entry seed cuts every line into single characters and
+// leaves most of them without pinyin — it looks broken — and a worktree
+// never has data/cedict.u8 (it's gitignored), which is how such an APK
+// reached a phone. So the app's build fetches it rather than fall back.
+export function fullDictionary() {
+  if (!existsSync(FULL_DICT)) {
+    console.log("data/cedict.u8 is missing: downloading the full CC-CEDICT…");
+    execFileSync(process.execPath, [path.join(ROOT, "scripts", "fetch-cedict.mjs")], { stdio: "inherit" });
+  }
+  return FULL_DICT;
+}
+
 export async function buildPhone({ out = path.join(ROOT, "dist", "phone"), dict } = {}) {
   const dictionary =
-    dict || [path.join(ROOT, "data", "cedict.u8"), path.join(ROOT, "data", "cedict-seed.u8")].find((p) => existsSync(p));
+    dict || [FULL_DICT, SEED_DICT].find((p) => existsSync(p));
   await rm(out, { recursive: true, force: true });
   await mkdir(out, { recursive: true });
   await cp(path.join(ROOT, "public"), out, { recursive: true });
@@ -56,4 +73,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const result = await buildPhone({ out: arg("out", undefined) && path.resolve(arg("out")), dict: arg("dict", undefined) });
   console.log(`Phone edition in ${path.relative(process.cwd(), result.out) || "."}`);
   console.log(`Dictionary: ${path.relative(ROOT, result.dictionary)} (${(result.dictionaryBytes / 1e6).toFixed(1)} MB)`);
+  if (result.dictionary === SEED_DICT) {
+    console.log("Warning: that's the 66-entry seed. Most words will show as single characters with no pinyin;");
+    console.log("run `node scripts/fetch-cedict.mjs` for the full dictionary before publishing this build.");
+  }
 }

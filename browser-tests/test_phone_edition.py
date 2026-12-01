@@ -116,20 +116,28 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertIn("on", page.locator('.phone-tab[data-tab="study"]').get_attribute("class"))
 
         open_player(page)
-        # Full screen: no bars, the picture fills the window, one line shows.
+        # Full screen: no bars; the picture on top, the whole transcript
+        # under it, scrolling, clear of the side buttons.
         self.assertFalse(page.locator(".phone-nav").is_visible())
         self.assertFalse(page.locator(".topbar").is_visible())
         box = page.locator(".media-pane").bounding_box()
         self.assertEqual((box["x"], box["y"], box["width"]), (0, 0, 390))
+        video = page.locator("#video").bounding_box()
+        pane = page.locator(".transcript-pane").bounding_box()
+        side = page.locator(".phone-side").bounding_box()
+        self.assertGreaterEqual(pane["y"], video["y"] + video["height"])
+        self.assertLessEqual(pane["x"] + pane["width"], side["x"] + 1)
         shown = page.evaluate("[...document.querySelectorAll('#transcript .line')].filter(l => l.getClientRects().length).length")
-        self.assertLessEqual(shown, 2)
+        self.assertEqual(shown, page.evaluate("document.querySelectorAll('#transcript .line').length"))
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#transcript')).overflowY"), "auto")
         self.assertIn("Sample lesson", page.inner_text("#phoneStageBack"))
         first = page.evaluate("document.querySelector('#transcript .line.active')?.dataset.index ?? null")
-        # Swipe up: the next line.
+        # Swipe up on the picture: the next line.
         page.locator("#phoneSide, .phone-side").first.wait_for()
-        page.mouse.move(195, 300)
+        y = video["y"] + video["height"] - 20
+        page.mouse.move(150, y)
         page.mouse.down()
-        page.mouse.move(195, 180, steps=4)
+        page.mouse.move(150, y - 120, steps=4)
         page.mouse.up()
         page.wait_for_function(f"document.querySelector('#transcript .line.active')?.dataset.index !== {json.dumps(first)}")
         # Pinyin off and on from the side.
@@ -157,6 +165,74 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertFalse(page.locator(".translate-bar").is_visible())
         page.locator("#phoneLangs").tap()
         self.assertTrue(page.locator(".translate-bar").is_visible())
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_the_player_speeds_scrolls_switches_script_and_notes_slide_away(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.set_input_files("#videoInput", CLIP)
+        page.locator("#transcribeFile").tap()
+        page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
+
+        # Slow and Fast move the speed half a step at a time, 0.5× to 2×,
+        # and the button that moved it says the speed.
+        rate = lambda: page.evaluate("document.querySelector('#video').playbackRate")
+        page.locator('[data-side="slow"]').tap()
+        self.assertEqual(rate(), 0.5)
+        self.assertEqual(page.inner_text('[data-side="slow"] span'), ".5×")
+        self.assertTrue(page.locator('[data-side="slow"]').is_disabled())
+        for _ in range(3):
+            page.locator('[data-side="fast"]').tap()
+        self.assertEqual(rate(), 2)
+        self.assertTrue(page.locator('[data-side="fast"]').is_disabled())
+        self.assertEqual(page.inner_text('[data-side="fast"] span'), "2×")
+        page.locator('[data-side="slow"]').tap()
+        page.locator('[data-side="slow"]').tap()
+        self.assertEqual(rate(), 1)
+        self.assertEqual(page.inner_text('[data-side="fast"] span'), "Fast")
+
+        # 简 / 繁 switches the transcript's script.
+        self.assertTrue(page.locator("#phoneScript").is_visible())
+        words = "[...document.querySelectorAll('#transcript .word')].map(w => w.dataset.word).join('')"
+        page.locator("#phoneScript").tap()
+        page.wait_for_function(f"{words}.includes('头发')")
+        page.locator("#phoneScript").tap()
+        page.wait_for_function(f"{words}.includes('頭髮')")
+
+        # Scrolled to a line, ▶ starts there.
+        page.evaluate("""() => {
+            const box = document.querySelector('#transcript');
+            const line = box.querySelectorAll('.line')[1];
+            box.dispatchEvent(new Event('wheel'));
+            box.scrollTop = line.offsetTop - box.offsetTop;
+            box.dispatchEvent(new Event('scroll'));
+        }""")
+        page.wait_for_selector('#transcript .line.phone-aim[data-index="1"]')
+        start = page.evaluate("""() => {
+            const video = document.querySelector('#video');
+            video.muted = true;
+            video.play().catch(() => {});
+            const at = video.currentTime;
+            video.pause();
+            return at;
+        }""")
+        self.assertGreaterEqual(start, 1.5)
+
+        # A note slides away sideways.
+        page.evaluate("import('./js/toast.mjs').then(m => m.showToast('Ready.', { duration: 30000 }))")
+        toast = page.locator(".toast").bounding_box()
+        x, y = toast["x"] + 30, toast["y"] + toast["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 150, y, steps=6)
+        page.mouse.up()
+        page.wait_for_selector(".toast", state="detached")
+
+        # Home shows a picture from the video.
+        page.locator("#phoneStageBack").tap()
+        page.wait_for_selector("#videoList .video-row.has-thumb")
+        self.assertIn("data:image/jpeg", page.evaluate("getComputedStyle(document.querySelector('#videoList .video-row.has-thumb')).backgroundImage"))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
 
     def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)
