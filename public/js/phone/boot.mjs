@@ -6,13 +6,15 @@ import { useEngine } from "../backend.mjs";
 import { createEngine } from "./engine.mjs";
 import { indexedDbStore, memoryStore, localSettings } from "./store.mjs";
 import { localComputer, readLinkHash } from "./remote.mjs";
+import { nativeYtdlp } from "./native.mjs";
 import { setupPhoneShell } from "./shell.mjs";
 
 // True when this visit came from the computer's "Phone edition" QR code;
 // main.mjs says so once the page is up.
 export let linkedJustNow = false;
 
-// <html data-linked="yes"> shows the link box (index.html, "Editions").
+// <html data-linked="yes"> shows the link box (index.html, "Editions"): a
+// linked computer, or the Android app's own yt-dlp, can import links.
 export function markLinked(linked) {
   if (linked) document.documentElement.dataset.linked = "yes";
   else delete document.documentElement.dataset.linked;
@@ -27,12 +29,15 @@ if (IS_PHONE) {
     // The token stays out of the address bar, history and any shared link.
     history.replaceState(history.state, "", location.pathname + location.search);
   }
-  markLinked(Boolean(computer.get()));
+  let phone;
+  const native = () => (phone === undefined ? (phone = nativeYtdlp()) : phone);
+  markLinked(Boolean(computer.get()) || Boolean(native()));
   useEngine(
     createEngine({
       store: globalThis.indexedDB ? indexedDbStore() : memoryStore(),
       settings: localSettings(),
       computer,
+      native,
     }),
   );
   setupPhoneShell();

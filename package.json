@@ -9,6 +9,7 @@
     "sync": "node scripts/sync.mjs",
     "sandbox": "node scripts/sandbox.mjs",
     "build:android": "node scripts/build-android.mjs",
+    "check:android": "node scripts/android-ytdlp-check.mjs --webview",
     "test": "node --test",
     "test:browser": "${PLAYWRIGHT_PYTHON:-python3} -m unittest discover -s browser-tests"
   },

@@ -28,7 +28,13 @@
 // never commit it), with its password beside it. STELE_ANDROID_KEYSTORE /
 // STELE_ANDROID_KEYSTORE_PASSWORD name another (CI). Lose it and readers have
 // to uninstall — losing their cards — to take the next version: back it up.
-// --debug signs with the SDK's debug key instead, for trying a build.
+// --debug signs with the SDK's debug key instead, for trying a build, and
+// marks the app debuggable (run-as, WebView remote debugging).
+//
+// yt-dlp on the phone (YtDlp.java): Python, QuickJS and yt-dlp from
+// scripts/fetch-android-ytdlp.mjs go in as lib/<abi>/*.so and
+// assets/ytdlp/, ~16 MB per ABI. --no-ytdlp leaves them out; --abis picks
+// which (default arm64-v8a,x86_64: phones and the emulator).
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -36,6 +42,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile, chmod } from "node:f
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { fetchAndroidYtdlp, DEFAULT_ABIS, NATIVE_FILES } from "./fetch-android-ytdlp.mjs";
 import { buildPhone } from "./build-phone.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -148,7 +155,16 @@ async function signingKey(debug) {
   return { ks, pass, made: true };
 }
 
-export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"), debug = false, dict } = {}) {
+export async function buildAndroid({
+  out = path.join(ROOT, "dist", "stele.apk"),
+  debug = false,
+  dict,
+  ytdlp = true,
+  abis = DEFAULT_ABIS,
+  // Another application id beside the real app (the check script installs
+  // app.stele.check, so a test never replaces the reader's own Stele).
+  packageName = "",
+} = {}) {
   const { buildTools, androidJar } = findSdk();
   JDK = findJdk();
   const tool = (name) => path.join(buildTools, name);
@@ -164,6 +180,21 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
     const indexPath = path.join(www, "index.html");
     await writeFile(indexPath, addAndroidScript(await readFile(indexPath, "utf8")));
     await copyFile(path.join(ANDROID, "web", "android.js"), path.join(www, "android.js"));
+
+    // 1b. yt-dlp for the phone: its zipapp as an asset, the native files
+    //     staged for step 3's `aapt add`.
+    let native = null;
+    if (ytdlp) {
+      const got = await fetchAndroidYtdlp({ abis, log: () => {} });
+      await mkdir(path.join(work, "assets", "ytdlp"), { recursive: true });
+      await copyFile(path.join(got.dir, "yt-dlp"), path.join(work, "assets", "ytdlp", "yt-dlp"));
+      await writeFile(path.join(work, "assets", "ytdlp", "version"), got.ytdlpVersion + "\n");
+      native = path.join(work, "native");
+      for (const abi of abis) {
+        await mkdir(path.join(native, "lib", abi), { recursive: true });
+        for (const file of NATIVE_FILES) await copyFile(path.join(got.dir, "lib", abi, file), path.join(native, "lib", abi, file));
+      }
+    }
 
     // 2. Resources: the checked-in values, plus the launcher icon made from
     //    the page's own (192px is a launcher icon's xxxhdpi size; Android 8+
@@ -182,7 +213,10 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
       "--target-sdk-version", String(TARGET_SDK), "--version-code", String(code), "--version-name", pkg.version,
       // Already-compressed files gain nothing from zipping again, and the
       // dictionary is read whole on every start.
-      "-0", "png", "-0", "mp4", compiled]);
+      "-0", "png", "-0", "mp4",
+      ...(debug ? ["--debug-mode"] : []),
+      ...(packageName ? ["--rename-manifest-package", packageName] : []),
+      compiled]);
 
     // 3. Code.
     const classes = path.join(work, "classes");
@@ -193,6 +227,10 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
     await mkdir(dex);
     run(tool("d8"), ["--release", "--min-api", String(MIN_SDK), "--lib", androidJar, "--output", dex, ...listFiles(classes, ".class")]);
     run(tool("aapt"), ["add", bare, "classes.dex"], { cwd: dex });
+    if (native) {
+      const libs = abis.flatMap((abi) => NATIVE_FILES.map((file) => `lib/${abi}/${file}`));
+      run(tool("aapt"), ["add", bare, ...libs], { cwd: native });
+    }
 
     // 4. Aligned, then signed (in that order: signing covers the alignment).
     const aligned = path.join(work, "aligned.apk");
@@ -214,7 +252,14 @@ async function cpDir(from, to) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const debug = process.argv.includes("--debug");
-  const result = await buildAndroid({ out: path.resolve(arg("out", path.join(ROOT, "dist", debug ? "stele-debug.apk" : "stele.apk"))), debug, dict: arg("dict", undefined) });
+  const result = await buildAndroid({
+    out: path.resolve(arg("out", path.join(ROOT, "dist", debug ? "stele-debug.apk" : "stele.apk"))),
+    debug,
+    dict: arg("dict", undefined),
+    ytdlp: !process.argv.includes("--no-ytdlp"),
+    abis: arg("abis", DEFAULT_ABIS.join(",")).split(",").map((s) => s.trim()).filter(Boolean),
+    packageName: arg("package", ""),
+  });
   console.log(`Built ${path.relative(process.cwd(), result.out)} (version ${result.versionName}, code ${result.versionCode})`);
   if (result.madeKey) {
     console.log(`\nMade a signing key: ${result.keystore}\nBack it up (with release.password beside it). Every update must be signed`);

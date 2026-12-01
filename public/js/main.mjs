@@ -1,6 +1,7 @@
 // First: on the phone edition this puts the in-page engine behind api()
 // before any other module can ask the (absent) server anything.
 import { linkedJustNow, markLinked } from "./phone/boot.mjs";
+import { renderPhoneDownloads } from "./phone/downloads.mjs";
 import { IS_PHONE } from "./edition.mjs";
 import { fillSentences } from "./cardsentences.mjs";
 import {
@@ -1218,7 +1219,8 @@ function setupSettings() {
   document.querySelector("#computerUnlink")?.addEventListener("click", async () => {
     if (!confirm("Unlink your computer? Videos already on this phone stay; new links can't be imported until you link it again.")) return;
     await api("/api/link", { method: "DELETE" });
-    markLinked(false);
+    // The Android app's own yt-dlp still imports links.
+    markLinked(Boolean((await api("/api/ytdlp").then((r) => r.json()).catch(() => ({}))).available));
     renderComputerSettings();
   });
   document.querySelector("#groqSetup")?.addEventListener("click", async () => {
@@ -1861,13 +1863,16 @@ async function renderComputerSettings() {
   const out = document.querySelector("#computerState");
   if (!out) return;
   out.textContent = "Checking…";
+  const here = await renderPhoneDownloads(out.closest("section"));
   const status = await api("/api/link").then((r) => r.json()).catch(() => null);
   const linked = Boolean(status?.linked);
   document.querySelector("#computerUnlink").hidden = !linked;
   document.querySelector("#computerHowTo").hidden = linked && status.reachable;
   const host = linked ? new URL(status.url).hostname : "";
   out.textContent = !linked
-    ? "Not linked. Links can't be imported; videos from this phone still can."
+    ? here?.available
+      ? "No computer linked. Links import on this phone itself; a linked computer is only needed when this phone can't."
+      : "Not linked. Links can't be imported; videos from this phone still can."
     : status.reachable
       ? `Linked to ${status.name || host}. Paste a video link on Home to import it.`
       : `Linked to ${host}, which doesn't answer right now. ${status.error || ""}`.trim();

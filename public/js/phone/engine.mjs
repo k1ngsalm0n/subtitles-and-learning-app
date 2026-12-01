@@ -61,11 +61,13 @@ export async function fileId(file) {
 // `computer` holds the linked computer ({ url, token } or null), like
 // `settings` holds the Groq key: remote.mjs's localComputer() in the page.
 const noComputer = { get: () => null, set() {} };
+// `native` -> the phone's own yt-dlp (native.mjs's nativeYtdlp()) or null.
 
 export function createEngine({
   store,
   settings,
   computer = noComputer,
+  native = () => null,
   loadDictionaryText = () => fetch(new URL("../../data/cedict.txt", import.meta.url)).then((r) => (r.ok ? r.text() : "")),
   fetchImpl = (...args) => globalThis.fetch(...args),
   sleep,
@@ -203,7 +205,9 @@ export function createEngine({
 
   // ---- Import -------------------------------------------------------------
 
-  function importStream(file, { filename, translateTo }) {
+  // `fetchFile(stage)`, when given, gets the file first (the phone's own
+  // yt-dlp) -> { file, filename, title }; `link` is then the entry's url.
+  function importStream(file, { filename, translateTo, link = "", title = "", fetchFile = null }) {
     let controller;
     const encoder = new TextEncoder();
     const write = (event) => controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
@@ -212,6 +216,7 @@ export function createEngine({
     const run = async () => {
       const c = config();
       if (!c) throw new Error(NO_KEY);
+      if (fetchFile) ({ file, filename, title } = await fetchFile(stage));
       stage("Reading the sound…");
       const pieces = await audioPieces(file, { maxBytes: MAX_UPLOAD_BYTES, ...(decode ? { decode } : {}) });
       const heard = [];
@@ -247,8 +252,8 @@ export function createEngine({
       const duration = Math.round((last?.offset || 0) + (last?.result?.duration || cues.at(-1).end));
       const entry = {
         id,
-        url: `file:${filename}`,
-        title: filename.replace(/\.[^.]+$/, "") || "Video",
+        url: link || `file:${filename}`,
+        title: title || filename.replace(/\.[^.]+$/, "") || "Video",
         videoUrl: "",
         subtitles,
         translation,
@@ -279,6 +284,18 @@ export function createEngine({
       }),
       { status: 200, headers: { "Content-Type": "application/x-ndjson; charset=utf-8" } },
     );
+  }
+
+  // The phone's own yt-dlp downloads the link; the file then goes the way a
+  // chosen file goes (Groq listens, translates, the video is kept).
+  async function downloadHere(phone, link, stage) {
+    const label = "Downloading on this phone…";
+    stage(label);
+    const got = await phone.download(link, { onProgress: (done, total) => stage(label, total > 0 ? { done, total } : null) });
+    const ext = /\.([A-Za-z0-9]{2,5})$/.exec(got.file)?.[1] || "mp4";
+    const name = (got.title || "Video").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").trim().slice(0, 120) || "Video";
+    const filename = `${name}.${ext}`;
+    return { file: new File([got.blob], filename, { type: got.blob.type || "video/mp4" }), filename, title: got.title || name };
   }
 
   // ---- Routes -------------------------------------------------------------
@@ -346,12 +363,34 @@ export function createEngine({
       }
     }
 
+    // A link: the phone's own yt-dlp (the Android app), else a linked computer.
     if (p === "/api/import-url" && method === "POST") {
+      const { url: raw, translateTo } = await bodyJson(init);
+      if (typeof raw !== "string" || !/^https?:\/\//i.test(raw.trim())) return json({ error: "Paste a video link." }, 400);
+      const link = raw.trim();
+      const phone = native();
+      if (phone) {
+        if (!config()) return json({ error: NO_KEY }, 400);
+        return importStream(null, { translateTo: translateTo || "", link, fetchFile: (stage) => downloadHere(phone, link, stage) });
+      }
       const linked = computer.get();
       if (!linked) return json({ error: NOT_LINKED }, 404);
-      const { url: link, translateTo } = await bodyJson(init);
-      if (typeof link !== "string" || !/^https?:\/\//i.test(link.trim())) return json({ error: "Paste a video link." }, 400);
-      return remoteImport({ computer: linked, body: { url: link.trim(), translateTo: translateTo || "" }, store, fetchImpl, now });
+      return remoteImport({ computer: linked, body: { url: link, translateTo: translateTo || "" }, store, fetchImpl, now });
+    }
+
+    // yt-dlp on this phone: GET what's there; POST {action: "diagnose" | "update"}.
+    if (p === "/api/ytdlp") {
+      const phone = native();
+      if (!phone) return json({ available: false });
+      if (method === "GET") return json(phone.info());
+      const { action } = await bodyJson(init);
+      try {
+        if (action === "diagnose") return json({ steps: await phone.diagnose() });
+        if (action === "update") return json(await phone.update());
+      } catch (error) {
+        return json({ error: error.message }, 502);
+      }
+      return json({ error: "Unknown action." }, 400);
     }
 
     // The linked computer: GET says whether it answers, DELETE forgets it.

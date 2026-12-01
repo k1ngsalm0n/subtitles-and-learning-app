@@ -1160,6 +1160,20 @@ before it leaves. Updates install only when signed with the same key:
 `~/.local/share/stele/android/release.jks`, made on the first release
 build, outside the repo, to be backed up.
 
+**yt-dlp runs on the phone** (Android app only; `YtDlp.java`,
+`phone/native.mjs`, `docs/android.md`): Python, QuickJS and yt-dlp from
+youtubedl-android's AAR (`scripts/fetch-android-ytdlp.mjs`, pinned by
+SHA-256) go in as `lib/<abi>/*.so` with `extractNativeLibs` (an app may only
+run programs from its native-library folder), and a pasted link downloads
+there (format 18 / one combined file — no ffmpeg), then goes Groq's way like
+a chosen file. The page talks to it through `SteleAndroid.ytdlp*` and
+`window.steleYtdlpEvent`, and reads the file once from `/__ytdlp/<file>`.
+Python's zip has symlinks `java.util.zip` can't see — read from its central
+directory, or zlib won't load. `--print` makes yt-dlp quiet, progress
+included: it needs `--progress`. Settings → Your computer → *Check
+downloads* / *Update yt-dlp*. `npm run check:android` proves it on a device
+as `app.stele.check`, beside the real app.
+
 Unit tests don't cover what an import actually produces. After any change to
 caption OCR, Whisper or how they merge, audit the **whole** subtitle timeline
 of both test videos, saving a baseline before the change and diffing after:

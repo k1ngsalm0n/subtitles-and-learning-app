@@ -70,6 +70,55 @@ browser would have done for the page:
 
 Links to other sites (Groq's key page) open in the phone's browser.
 
+## yt-dlp on the phone
+
+A pasted link imports **on the phone itself**, with no computer: the app
+carries Python, QuickJS (yt-dlp's JavaScript runtime for YouTube, where a
+computer uses deno) and yt-dlp, and Groq writes the subtitles as it does for
+a file from the phone.
+
+- **What's in the APK.** `scripts/fetch-android-ytdlp.mjs` takes
+  `libpython.so`, `libpython.zip.so` and `libqjs.so` per ABI from
+  youtubedl-android's library AAR on Maven Central (pinned, SHA-256 checked)
+  and the newest yt-dlp nightly, into `data/android-ytdlp/`; the build adds
+  them as `lib/<abi>/*.so` and `assets/ytdlp/`. ~16 MB per ABI; the default
+  is `arm64-v8a,x86_64` (phones, emulator), `--abis` picks others,
+  `--no-ytdlp` leaves it all out. The manifest sets `extractNativeLibs`:
+  Android only lets an app run programs from its native-library folder.
+- **On first use** `YtDlp.java` unpacks Python into `no_backup/ytdlp/python`
+  — again after every app update. The zip holds symlinks
+  (`libz.so.1 → libz.so.1.3.1` …) that `java.util.zip` can't see; written as
+  files, Python couldn't load zlib, so their modes are read from the zip's
+  central directory.
+- **A download** is one file with picture and sound (no ffmpeg to join two):
+  YouTube's format 18, 360p MP4; another site's best combined file up to
+  720p, or its sound alone. A 7½-minute video took 14 s (25 MB) on the
+  emulator. The link always comes after `--`, so it can't read as an option.
+- **Updating.** Settings → Your computer → *Update yt-dlp* downloads the
+  newest nightly and keeps it only if it runs (YouTube breaks old copies
+  within weeks). *Check downloads* runs every link in the chain — the APK,
+  Python unpacked, Python with SSL, yt-dlp with QuickJS, the internet,
+  YouTube — and says which one broke.
+- **Which goes first.** The phone's own yt-dlp; a linked computer
+  (`phone/remote.mjs`) only in a browser, which can't run it.
+
+### Checking it on a device
+
+```bash
+npm run check:android                 # self-test + the page's own path
+npm run check:android -- --device emulator-5554 --url <a real link> --keep
+```
+
+`scripts/android-ytdlp-check.mjs` builds a debug APK as **`app.stele.check`**
+— beside the real app, never replacing it — installs it, starts it with the
+self-test switch (every check, then a real download, written to
+`files/selftest.json` and read with `run-as`), then attaches to the WebView
+over Chrome's remote debugging (the DevTools protocol by hand; Playwright
+can't attach to a WebView) and downloads through the bridge as a pasted link
+does, runs the Settings checks and an update. It uninstalls itself unless
+`--keep`. A full emulator refuses installs ("Broken pipe" / storage low): a
+fresh AVD with its own data partition is the quick way out.
+
 ## Trying a build in the emulator
 
 ```bash
