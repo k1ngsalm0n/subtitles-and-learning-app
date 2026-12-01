@@ -115,6 +115,13 @@
   stroke-linejoin: round;
 }
 
+/* Menus (a card's Edit / Move / Delete) open over the dock, not under it. */
+:root[data-edition="phone"] .overflow-list { z-index: 70; }
+
+/* Stroke order comes from a 30 MB file on the computer (strokes.mjs), so a
+   phone has none: the button only said "run npm run sync". */
+:root[data-edition="phone"] .card-practice { display: none !important; }
+
 /* Android paints a flat blue box on whatever is tapped, and sometimes leaves
    it there; the phone's own controls show a tap themselves. */
 :root[data-edition="phone"] { -webkit-tap-highlight-color: transparent; }
@@ -367,7 +374,9 @@
   background: var(--reel);
   color: rgba(255, 255, 255, 0.5);
   align-items: flex-start;
-  padding-top: 32vh;
+  padding: 32vh 88px 0 24px;
+  text-align: center;
+  line-height: 1.5;
 }
 :root[data-edition="phone"] :is(.mini-drag, .mini-drag-surface, .mini-rz) { display: none !important; }
 
@@ -611,7 +620,9 @@
 
 /* ── Toasts above the bottom bar. ────────────────────────────────────────── */
 :root[data-edition="phone"] .toast-container { bottom: calc(var(--dock-room) + 12px + env(safe-area-inset-bottom)) !important; }
-:root[data-phone-screen="player"][data-phone-view="study"] .toast-container { bottom: calc(44px + env(safe-area-inset-bottom)) !important; top: auto; }
+/* In the player the bottom is the subtitle and its prompts ("Transcribe it"),
+   so notes come in at the top, under the back button. */
+:root[data-phone-screen="player"][data-phone-view="study"] .toast-container { top: calc(72px + env(safe-area-inset-top)) !important; bottom: auto !important; }
 
 /* ── Moving between screens: the page turns over like a flashcard
    (shell.mjs sets data-phone-motion). The bars stay put. ─────────────────── */

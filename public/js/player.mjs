@@ -91,7 +91,7 @@ export function stepLine(delta, els) {
 export function togglePlayback(els) {
   const video = els.video;
   if (!video || !(video.currentSrc || video.getAttribute("src"))) return false;
-  if (video.paused) video.play();
+  if (video.paused) video.play()?.catch(() => {});
   else video.pause();
   return true;
 }
@@ -110,7 +110,7 @@ export function loopActiveLine(els) {
   if (!line) return;
 
   els.video.currentTime = line.start;
-  els.video.play();
+  els.video.play()?.catch(() => {});
 
   // One managed listener that loops continuously until toggled off
   // (or until the active line changes, handled by syncToVideo/activateLine).

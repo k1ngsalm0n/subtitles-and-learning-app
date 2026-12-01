@@ -136,7 +136,7 @@ export function setupMiniPlayer(els) {
       if (dragging) {
         savePos(pos, size);
       } else if (source === surface) {
-        if (video.paused) video.play();
+        if (video.paused) video.play()?.catch(() => {});
         else video.pause();
       }
     };
