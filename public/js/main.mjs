@@ -61,7 +61,7 @@ import { paintHighlight, clearHighlight } from "./imagehighlight.mjs";
 import { chooseScript } from "./zhscript.mjs";
 import { romanizeSubtitles } from "./romanize.mjs";
 import { renderHealth } from "./health.mjs";
-import { setupLlmDialog, promptLlmSetupIfNeeded, openLlmSetup } from "./llmsetup.mjs";
+import { setupLlmDialog, promptLlmSetupIfNeeded, openLlmSetup, chatModelReady, openLlmSetupAndWait } from "./llmsetup.mjs";
 import {
   createAccentDial,
   applyAccent,
@@ -341,7 +341,7 @@ function init() {
         const at = els.video.currentTime;
         const play = !els.video.paused;
         openSource(source, { at, play }).then((opened) => {
-          if (opened) showToast(`“${source.title}” is transcribed. Click any word to look it up.`);
+          if (opened) showToast(`“${source.title}” is transcribed. ${IS_PHONE ? "Tap" : "Click"} any word to look it up.`);
         });
         return;
       }
@@ -354,8 +354,11 @@ function init() {
       if (localFile && source.id === localFile.sourceId) showLocalFileNote("failed", source.error);
     },
   });
-  els.transcribeFile.addEventListener("click", () => {
+  els.transcribeFile.addEventListener("click", async () => {
     if (!localFile) return;
+    // On a phone, Groq writes the subtitles: with no key, ask for one now and
+    // carry on once it's saved, rather than start a job that can only fail.
+    if (IS_PHONE && !(await chatModelReady()) && !(await openLlmSetupAndWait())) return;
     localFile.sourceId = enqueueFile(localFile.file).id;
     showLocalFileNote("queued");
   });
@@ -372,7 +375,7 @@ function init() {
     onSaved: (status) => {
       showToast(
         status.configured
-          ? "Saved. Clicked words now get meanings that fit the sentence."
+          ? `Saved. ${IS_PHONE ? "Tapped" : "Clicked"} words now get meanings that fit the sentence.`
           : IS_PHONE
             ? "Offline only. Add a Groq key later in Settings → Groq key."
             : "Offline only. You can set up a chat model later in Settings → What's running.",
@@ -1537,7 +1540,7 @@ async function openSource(source, { at = null, play = false } = {}) {
       "loadedmetadata",
       () => {
         els.video.currentTime = start;
-        if (play) els.video.play();
+        if (play) els.video.play()?.catch(() => {});
       },
       { once: true },
     );
@@ -1717,7 +1720,7 @@ function jumpToSource(sourceId, time) {
   switchView("study");
   const seek = () => {
     els.video.currentTime = time || 0;
-    els.video.play();
+    els.video.play()?.catch(() => {});
   };
   if (state.currentSourceId === sourceId && els.video.src) {
     seek();

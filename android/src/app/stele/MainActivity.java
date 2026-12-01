@@ -8,6 +8,7 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -30,6 +31,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -59,6 +61,10 @@ public class MainActivity extends Activity {
     byte[] pendingSave;
     View fullscreenView;
     WebChromeClient.CustomViewCallback fullscreenCallback;
+    // A WebView has no speechSynthesis, so the page's Slow/Fast buttons speak
+    // through the phone's own text-to-speech (Bridge.speak).
+    TextToSpeech tts;
+    volatile boolean ttsReady;
 
     static final Map<String, String> MIME = new HashMap<>();
     static {
@@ -83,7 +89,8 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#0d0f12"));
+        root.setBackgroundColor(Color.parseColor("#1a1310"));
+        tts = new TextToSpeech(this, status -> ttsReady = status == TextToSpeech.SUCCESS);
         web = new WebView(this);
         root.addView(web, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
@@ -228,6 +235,19 @@ public class MainActivity extends Activity {
 
     /** What android.js on the page can ask of the phone. */
     class Bridge {
+        /** Says a word or line; false when the phone has no voice for it. */
+        @JavascriptInterface
+        public boolean speak(String text, String lang, boolean slow) {
+            if (!ttsReady || text == null || text.trim().isEmpty()) return false;
+            String tag = lang == null || lang.isEmpty() ? "zh" : lang;
+            // Mandarin, whatever the script: a zh-TW or zh-HK voice may be Cantonese.
+            Locale locale = tag.startsWith("zh") ? Locale.CHINA : Locale.forLanguageTag(tag);
+            int found = tts.setLanguage(locale);
+            if (found == TextToSpeech.LANG_MISSING_DATA || found == TextToSpeech.LANG_NOT_SUPPORTED) return false;
+            tts.setSpeechRate(slow ? 0.5f : 1.0f);
+            return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "stele") == TextToSpeech.SUCCESS;
+        }
+
         /** Export: the page's file, saved wherever the reader picks. */
         @JavascriptInterface
         public void saveFile(String name, String mime, String base64) {
@@ -315,6 +335,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (web != null) web.destroy();
+        if (tts != null) tts.shutdown();
         super.onDestroy();
     }
 }

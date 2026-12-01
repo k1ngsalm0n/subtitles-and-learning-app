@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="icon_background">#ffb347</color>
+    <!-- Lantern's ground (index.html), shown for the moment before the page paints. -->
+    <color name="ground">#1a1310</color>
 </resources>

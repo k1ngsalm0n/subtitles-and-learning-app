@@ -3021,7 +3021,7 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
                 <video id="video" controls playsinline></video>
                 <div id="emptyPlayer" class="empty-player">
                   <span class="computer-only">Import a local video or load the sample lesson.</span>
-                  <span class="phone-only">Choose a video on this phone to study it.</span>
+                  <span class="phone-only">No video with this lesson. Tap any word below, or add your own with ＋ on Home.</span>
                 </div>
                 <!-- Takes the player's place while Images is on. Same
                      .empty-player overlay as above, so nothing resizes. -->
@@ -3245,7 +3245,8 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
 
           <section class="panel settings-page" data-page="data">
             <h2>Your data</h2>
-            <p class="muted data-note">Your cards, decks and templates are stored by <strong>this browser</strong>, for <strong>this exact address</strong>. Clearing site data, using a private window, or opening the app on a different port all leave them behind. Nothing is sent anywhere — the copies below are files on this machine.</p>
+            <p class="muted data-note computer-only">Your cards, decks and templates are stored by <strong>this browser</strong>, for <strong>this exact address</strong>. Clearing site data, using a private window, or opening the app on a different port all leave them behind. Nothing is sent anywhere — the copies below are files on this machine.</p>
+            <p class="muted data-note phone-only">Your cards, decks, templates and videos are stored <strong>on this phone</strong> and nowhere else. Uninstalling Stele or clearing its data deletes them, so export a copy first.</p>
             <div class="data-usage">
               <div class="data-usage-bar"><span id="usageFill"></span></div>
               <p id="usageText" class="muted data-note"></p>

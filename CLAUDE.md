@@ -1133,8 +1133,9 @@ test_phone_edition.py` drives it with a fake Groq.
 **The phone's look** (the phone edition and so the Android app): `public/phone.css`, which only the
 phone build links, and `public/js/phone/shell.mjs`, started by boot.mjs —
 "design C, Immersive", the reader's pick of four mockups (after trying A).
-Home is a feed of big video cards on black with a yellow ＋ in the bottom bar
-(Home, ＋, Cards; Settings is the ⚙ up top); a video plays full screen
+Home is a feed of big video cards above a floating dock (Home, a raised ＋,
+Cards with the number due; Settings is the ⚙ up top, a card per page, and
+screens turn over like a flashcard); a video plays full screen
 (`<html data-phone-screen="player">`, no bars) with its line big over the
 picture. That subtitle *is* the transcript, with every line hidden but the
 active one and the one before, so word taps, the karaoke sweep and the pop-up
@@ -1156,7 +1157,16 @@ with the SDK's own tools and no Gradle. It serves the files from the APK on
 entry, or a module won't run), opens the system file picker, and
 `android/web/android.js` — first in `<head>`, Android only — turns Export's
 blob downloads into Android's "Save to…" and makes Back close what's open
-before it leaves. Updates install only when signed with the same key:
+before it leaves. Its WebView has no `speechSynthesis`, and there's no server
+to ask, so the Slow/Fast buttons were silent there: `MainActivity` lends the
+page Android's own text-to-speech as `SteleAndroid.speak` (tts.mjs tries it
+before the server; the manifest declares the `TTS_SERVICE` query Android 11+
+needs to see an engine). `--debug` builds are debuggable (`aapt2
+--debug-mode`), so the page can be inspected over adb — Playwright's
+`connect_over_cdp` on a forwarded `webview_devtools_remote_*` socket. On a
+phone, "Not now" in the Groq dialog is remembered (`stele.phone.llmNotNow`),
+and Transcribe with no key asks for one and carries on once it's saved.
+Updates install only when signed with the same key:
 `~/.local/share/stele/android/release.jks`, made on the first release
 build, outside the repo, to be backed up.
 

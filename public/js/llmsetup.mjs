@@ -347,7 +347,30 @@ export async function openLlmSetup() {
   fillFields(selected());
   els.current.textContent = describeCurrent();
   els.current.hidden = !els.current.textContent;
+  // A dialog keeps its last returnValue, and Escape doesn't set one: without
+  // this, an earlier save would make a later Escape look like a save.
+  els.dialog.returnValue = "";
   els.dialog.showModal();
+}
+
+// Whether a chat model is set up and saved.
+export async function chatModelReady() {
+  try {
+    return Boolean((await fetchStatus()).configured);
+  } catch {
+    return false;
+  }
+}
+
+// Opens the dialog and resolves true once a choice is saved, false if it's
+// closed without one.
+export async function openLlmSetupAndWait() {
+  if (!els) return false;
+  await openLlmSetup();
+  if (!els.dialog.open) return false;
+  return new Promise((resolve) => {
+    els.dialog.addEventListener("close", () => resolve(els.dialog.returnValue === "saved"), { once: true });
+  });
 }
 
 // onSaved: called with the new status, so the caller can refresh what depends
@@ -399,6 +422,14 @@ export function setupLlmDialog({ onSaved } = {}) {
   els.dialog.addEventListener("close", () => {
     els.provider.close();
     els.modelPick.close();
+    // On a phone, "Not now" (or closing it) is an answer: it asked at every
+    // launch otherwise, and covered the screen each time. Settings → Groq
+    // key asks again whenever the reader wants.
+    if (IS_PHONE && els.dialog.returnValue !== "saved") {
+      try {
+        localStorage.setItem(NOT_NOW_KEY, "1");
+      } catch {}
+    }
   });
   els.save.addEventListener("click", save);
   els.modelRefresh.addEventListener("click", loadOllamaModels);
@@ -414,9 +445,13 @@ export function setupLlmDialog({ onSaved } = {}) {
   });
 }
 
-// On startup: ask only if nothing has been decided, here or in .env.
+const NOT_NOW_KEY = "stele.phone.llmNotNow";
+
+// On startup: ask only if nothing has been decided, here or in .env — and on
+// a phone, not after "Not now".
 export async function promptLlmSetupIfNeeded() {
   try {
+    if (IS_PHONE && localStorage.getItem(NOT_NOW_KEY)) return;
     const current = await fetchStatus();
     if (!current.chosen) await openLlmSetup();
   } catch {

@@ -13,6 +13,7 @@
 import { api } from "./backend.mjs";
 import { escapeHtml } from "./util.mjs";
 import { tonedPinyinHtml } from "./tones.mjs";
+import { IS_PHONE } from "./edition.mjs";
 
 const PAGE = 100; // rows drawn at first; a film can have two thousand
 
@@ -91,7 +92,7 @@ export function openWordList({ items, lang, to, lineText, isKnown, onKnown, onOp
         <h2 id="wordListTitle" class="wl-title">Words to learn <span class="wl-left muted">· ${headerText()}</span></h2>
         <button type="button" class="wl-close" aria-label="Close">✕</button>
       </div>
-      <p class="wl-hint muted">Most repeated first. Click a word to see it in its line and save it as a card.</p>
+      <p class="wl-hint muted">Most repeated first. ${IS_PHONE ? "Tap" : "Click"} a word to see it in its line and save it as a card.</p>
       ${items.length
         ? `<ol class="wl-list">${items.slice(0, shown).map(rowHtml).join("")}</ol>`
         : `<p class="muted">Every word in this video is known or saved.</p>`}

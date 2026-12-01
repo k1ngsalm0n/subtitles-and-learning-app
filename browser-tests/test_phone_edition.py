@@ -66,6 +66,31 @@ class PhoneEdition(PhoneEditionTestCase):
         # And no answer came from a server: there isn't one.
         self.assertEqual(own_api_requests(groq, self.url), [])
 
+    def test_not_now_is_remembered_and_settings_still_asks(self):
+        page, _ = self.phone()
+        page.wait_for_selector("#llmSetupDialog[open]")
+        page.get_by_text("Not now").tap()
+        page.reload()
+        page.wait_for_selector("#transcript .line .word", state="attached")
+        page.wait_for_timeout(1500)
+        self.assertEqual(page.locator("#llmSetupDialog[open]").count(), 0)
+        page.locator("#phoneSettings").tap()
+        page.locator(".phone-settings-card", has_text="Groq key").tap()
+        page.locator("#groqSetup").tap()
+        page.wait_for_selector("#llmSetupDialog[open]")
+
+    def test_with_no_key_transcribe_asks_for_one_then_carries_on(self):
+        page, groq = self.phone()
+        page.wait_for_selector("#llmSetupDialog[open]")
+        page.get_by_text("Not now").tap()
+        page.set_input_files("#videoInput", CLIP)
+        page.locator("#transcribeFile").tap()
+        page.wait_for_selector("#llmSetupDialog[open]")
+        self.assertFalse(any(c["url"].endswith("/audio/transcriptions") for c in groq.groq_calls))
+        page.fill("#llmKey", FakeGroq.KEY)
+        page.locator("#llmSave").tap()
+        page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
+
     def test_what_needs_a_computer_is_not_shown(self):
         page, _ = self.phone()
         page.keyboard.press("Escape")
@@ -163,10 +188,10 @@ class PhoneEdition(PhoneEditionTestCase):
         page.wait_for_function("document.querySelector('.settings-page.active').dataset.page === 'data'")
         page.wait_for_function("document.querySelector('.settings-page.active').getAnimations().length === 0")
         self.assertEqual(chosen(), [False, True, False, False])
-        # Remembered like the drum's choice.
+        # Remembered like the drum's choice. (No Groq dialog after the reload:
+        # it was closed once, which on a phone is an answer.)
         page.reload()
-        page.wait_for_selector("#llmSetupDialog[open]")
-        page.keyboard.press("Escape")
+        page.wait_for_selector("#transcript .line .word", state="attached")
         page.locator("#phoneSettings").tap()
         page.wait_for_function("document.querySelector('.settings-page.active')?.dataset.page === 'data'")
 

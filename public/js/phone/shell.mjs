@@ -29,7 +29,7 @@ const ICONS = {
   computer: svg('<rect x="4.5" y="5" width="15" height="10" rx="1.5"/><path d="M2.5 19h19"/>'),
   replay: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
   slow: svg('<path d="M3 16.5h13.5a3.5 3.5 0 0 0 0-7c-1 0-1.8.3-2.5.9"/><path d="M5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M19.5 9.6l1.6-1.6"/>'),
-  pinyin: svg('<path d="M5 8h14M9 4.5l1 3.5M15 4.5l-1 3.5M7 12h10l-1 7.5H8z"/>'),
+  pinyin: svg('<path d="M8 5.5h8"/><circle cx="11" cy="14.5" r="4.5"/><path d="M15.5 10v9"/>'),
   save: svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
   words: svg('<path d="M5 6h14M5 12h14M5 18h9"/>'),
 };
@@ -37,13 +37,13 @@ const ICONS = {
 // The flashcard turn: out to edge-on, then in from the other edge with a
 // little overshoot. phone.css has the same for whole screens.
 const FLIP_OUT = (dir) => [
-  { transform: "perspective(900px) none", filter: "brightness(1)" },
+  { transform: "perspective(900px) rotateY(0deg) scale(1)", filter: "brightness(1)" },
   { transform: `perspective(900px) rotateY(${-90 * dir}deg) scale(.88)`, filter: "brightness(.6)" },
 ];
 const FLIP_IN = (dir) => [
   { transform: `perspective(900px) rotateY(${90 * dir}deg) scale(.88)`, filter: "brightness(.6)" },
   { transform: `perspective(900px) rotateY(${-8 * dir}deg) scale(1.01)`, offset: 0.7 },
-  { transform: "perspective(900px) none", filter: "brightness(1)" },
+  { transform: "perspective(900px) rotateY(0deg) scale(1)", filter: "brightness(1)" },
 ];
 
 export function setupPhoneShell(doc = globalThis.document) {
