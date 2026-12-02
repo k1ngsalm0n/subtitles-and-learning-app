@@ -59,13 +59,18 @@ let _editorEls = null;
 let _editing = null; // template id being edited, or null for a new one
 let _onSaved = null;
 
-function fieldCheckboxes(side) {
+// One row per field, with a Front and a Back switch (checkboxes underneath,
+// so readEditor is unchanged). It was two columns of every field, front and
+// back — 26 boxes, with Save below them all on a phone.
+function fieldRows() {
   return CARD_FIELDS.map((field) => {
     const audio = isAudioField(field.key);
-    return `<label class="tpl-field${audio ? " tpl-field-audio" : ""}">
-      <input type="checkbox" data-side="${side}" value="${field.key}" />
-      <span>${escapeHtml(field.label)}</span>
-    </label>`;
+    const side = (face, label) =>
+      `<label class="tpl-chip"><input type="checkbox" data-side="${face}" value="${field.key}" /><span>${label}</span></label>`;
+    return `<div class="tpl-row tpl-field${audio ? " tpl-field-audio" : ""}">
+      <span class="tpl-row-name">${escapeHtml(field.label)}</span>
+      ${side("front", "Front")}${side("back", "Back")}
+    </div>`;
   }).join("");
 }
 
@@ -90,15 +95,25 @@ function syncAudioAvailability(els) {
 
 export function setupTemplateEditor(els) {
   _editorEls = els;
-  els.tplFrontFields.innerHTML = fieldCheckboxes("front");
-  els.tplBackFields.innerHTML = fieldCheckboxes("back");
+  // The reason Save is greyed out sits beside Save, not under the list where
+  // it scrolled out of sight.
+  els.tplSave.closest("menu")?.prepend(els.tplError);
+  els.tplFrontFields.innerHTML = fieldRows();
+  els.tplBackFields.innerHTML = "";
+  els.tplBackFields.closest("fieldset")?.setAttribute("hidden", "");
+  const legend = els.tplFrontFields.closest("fieldset")?.querySelector("legend");
+  if (legend) legend.textContent = "On the card";
   onVoicesChanged(() => {
     if (els.templateDialog.open) syncAudioAvailability(els);
   });
 
+  // Save stays greyed out until the template is valid, and the reason is
+  // said: it used to stay grey with nothing to tell why (no name yet, or no
+  // field on one side), which read as "can't save templates".
   const revalidate = () => {
-    els.tplError.textContent = "";
-    els.tplSave.disabled = Boolean(validateTemplate(readEditor(els), state.templates));
+    const error = validateTemplate(readEditor(els), state.templates);
+    els.tplError.textContent = error || "";
+    els.tplSave.disabled = Boolean(error);
   };
   els.templateDialog.addEventListener("input", revalidate);
 
@@ -130,14 +145,16 @@ function readEditor(els) {
   };
 }
 
-export function openTemplateEditor(templateId, onSaved) {
+// prefill: { frontFields, backFields, showStrokes } to start a new template
+// from (a card's own faces, from Preview & edit).
+export function openTemplateEditor(templateId, onSaved, prefill = null) {
   const els = _editorEls;
-  const template = templateId ? getTemplate(templateId) : null;
+  const template = templateId ? getTemplate(templateId) : prefill ? { ...prefill, name: "" } : null;
   if (template?.builtIn) return;
   _editing = template?.id || null;
   _onSaved = onSaved || null;
 
-  els.tplEditorTitle.textContent = template ? "Edit template" : "New template";
+  els.tplEditorTitle.textContent = templateId ? "Edit template" : "New template";
   els.tplName.value = template?.name || "";
   els.tplStrokes.checked = Boolean(template?.showStrokes);
   els.templateDialog.querySelectorAll("input[data-side]").forEach((box) => {
@@ -148,8 +165,10 @@ export function openTemplateEditor(templateId, onSaved) {
     box.checked = Boolean(list?.includes(box.value));
   });
   syncAudioAvailability(els);
-  els.tplError.textContent = "";
-  els.tplSave.disabled = Boolean(validateTemplate(readEditor(els), state.templates));
+  const error = validateTemplate(readEditor(els), state.templates);
+  // A new one starts nameless; say so only once something else is filled in.
+  els.tplError.textContent = error && !(templateId == null && !prefill) ? error : "";
+  els.tplSave.disabled = Boolean(error);
   els.templateDialog.showModal();
   els.tplName.focus();
 }
@@ -215,7 +234,7 @@ function describeTemplate(template) {
       .map((key) => CARD_FIELDS.find((field) => field.key === key)?.label || key)
       .join(", ");
   const strokes = template.showStrokes ? " · stroke order on the back" : "";
-  return `Front: ${label(template.frontFields)} — Back: ${label(template.backFields)}${strokes}`;
+  return `Front: ${label(template.frontFields)}\nBack: ${label(template.backFields)}${strokes ? "\nStroke order on the back" : ""}`;
 }
 
 function renderManager(els) {

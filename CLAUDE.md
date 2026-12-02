@@ -1109,7 +1109,14 @@ translation and lookups with the server's own prompts (`public/js/shared/`),
 CC-CEDICT for pinyin, word cuts and script conversion (`phone/zh.mjs`,
 bidirectional maximum matching; 99.6% of 2,070 characters from the reader's
 videos read as pypinyin does, neutral tones and 一/不 sandhi aside), and
-IndexedDB for saved videos and their files (`store.mjs`). The reader's own
+IndexedDB for saved videos and their files (`store.mjs`), and a Groq model
+that sees for `/api/ocr-image` (`readPicture` in groq.mjs: picked from the
+account's own `/models` list, Llama 4 first, since vision models retire; the
+picture shrunk to 1600 px JPEG first; lines and `chrome` flags, no boxes, so
+nothing is drawn over the picture). The ＋ in the bottom bar opens a sheet:
+a video or audio file, a link, a picture, a photo (`capture`), a copied
+picture; pictures go in through `#imageInput`, so the computer's
+`readImage` does the rest. The reader's own
 Groq key lives in localStorage (`stele.phone.llm`) and goes only to Groq.
 **Links go through the reader's computer** (`phone/remote.mjs`,
 `server/link.mjs`): yt-dlp can't run in a page, so 📱 → *Phone edition* shows
@@ -1136,12 +1143,26 @@ phone build links, and `public/js/phone/shell.mjs`, started by boot.mjs —
 Home is a feed of big video cards above a floating dock (Home, a raised ＋,
 Cards with the number due; Settings is the ⚙ up top, a card per page, and
 screens turn over like a flashcard); a video plays full screen
-(`<html data-phone-screen="player">`, no bars) with its line big over the
-picture. That subtitle *is* the transcript, with every line hidden but the
-active one and the one before, so word taps, the karaoke sweep and the pop-up
-are the app's own. A tap on the picture plays/pauses, a swipe up/down is the
-next/previous line, and the side buttons (Replay, Slow, Pinyin, Save, Words)
-go through the same keys and buttons as a computer. A review card is swiped:
+(`<html data-phone-screen="player">`, no bars): the picture on top and the
+whole transcript under it, scrolling (`#transcript` is the scroll box, so
+ui.mjs's following, its pause on a hand scroll, word taps, the karaoke sweep
+and the pop-up are the app's own). Scrolled by hand, the line at the top is
+marked `.phone-aim` and ▶ starts from it (shell.mjs wraps `video.play`). A
+tap on the picture plays/pauses, a swipe up/down on it is the next/previous
+line, 简/繁 in the top pills presses the hidden `#zhScriptToggle`, and the
+side buttons (Replay, Slow, Fast, Pinyin, Save, Words) go through the same
+keys and buttons as a computer; Slow and Fast step the speed by ½ between
+0.5× and 2× (`stepSpeed`). Pinyin over the picture always takes the dark
+theme's tone colours (the player is black in both themes; the light theme's
+were dark blue on black). Home's cards show a frame of each video
+(`phone/thumbs.mjs`, kept in IndexedDB `stele-thumbs`; YouTube's picture for
+a link whose file isn't on the phone). Notes slide away sideways. Type:
+Noto Serif for titles and Noto Serif CJK for Chinese, as on the computer —
+both ship with Android, nothing is downloaded. **Build the APK with the full
+CC-CEDICT**: on the 66-entry seed every line is cut into single characters
+and most have no pinyin; `build:android` downloads it when the checkout
+hasn't got it (a worktree never has: it's gitignored), because a seed build
+did reach a phone. A review card is swiped:
 left Forgot, right Got it. The colours are the computer's: Lantern's warm
 browns and amber accent (phone.css sets no palette of its own, only shades
 of the same browns for cards and glass), so both editions look like one app.

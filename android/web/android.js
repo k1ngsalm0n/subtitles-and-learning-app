@@ -8,7 +8,8 @@
 //    blobs are remembered as their addresses are made, not fetched afterwards.
 //  * The back button: closes what's open — a dialog, the word pop-up, Words to
 //    learn — then goes back to Study, and only then leaves the app.
-//  * The status and navigation bars take the page's background, light or dark.
+//  * The status and navigation bars' icons turn light or dark with the page
+//    under them (the page runs under the bars: MainActivity.java).
 (() => {
   const bridge = window.SteleAndroid;
   if (!bridge) return;
@@ -89,13 +90,16 @@
   window.steleAndroidColour = toHex;
   let last = "";
   const paintBars = () => {
-    const colour = toHex(getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
+    const root = document.documentElement;
+    // The player is black in both themes: light icons over it.
+    const player = root.dataset?.phoneScreen === "player" && (root.dataset?.phoneView || "study") === "study";
+    const colour = player ? "#000000" : toHex(getComputedStyle(root).getPropertyValue("--bg").trim());
     if (colour && colour !== last) {
       last = colour;
       bridge.setBarColor(colour);
     }
   };
-  new MutationObserver(paintBars).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style"] });
+  new MutationObserver(paintBars).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "style", "data-phone-screen", "data-phone-view"] });
   document.addEventListener("DOMContentLoaded", paintBars);
   // The phone's own stylesheet (phone.css) may land after that first read.
   window.addEventListener("load", paintBars);

@@ -2325,7 +2325,7 @@ menu { display: flex; justify-content: flex-end; gap: 10px; padding: 0; }
   padding: 10px 12px;
   background: var(--surface-2);
 }
-.tpl-item-body p { margin-top: 2px; font-size: 12px; }
+.tpl-item-body p { margin-top: 2px; font-size: 12px; white-space: pre-line; }
 .tpl-item-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .tpl-item-actions button { height: 30px; padding: 0 10px; font-size: 12px; }
 .tpl-badge {
@@ -2388,6 +2388,63 @@ menu { display: flex; justify-content: flex-end; gap: 10px; padding: 0; }
 .tpl-strokes-row { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .tpl-strokes-row input { width: auto; }
 .tpl-error { min-height: 18px; font-size: 13px; }
+menu:has(> .tpl-error) { flex-wrap: wrap; }
+/* A long window's buttons stay in view at its bottom while the rest scrolls:
+   the template editor's Save sat under every field, off the screen. */
+dialog .word-form > menu {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 12px;
+  padding-top: 10px;
+  background: var(--surface);
+  /* Covers the window's own padding under it, where the list would show. */
+  box-shadow: 0 16px 0 16px var(--surface);
+}
+menu > .tpl-error { flex-basis: 100%; margin: 0 0 4px; text-align: right; }
+menu > .tpl-error:empty { display: none; }
+/* A row per field with a Front and a Back switch (templates.mjs fieldRows;
+   the card's own faces in Preview & edit use the same look). */
+.tpl-sides:has(> .tpl-side[hidden]) { grid-template-columns: 1fr; }
+.word-form .tpl-row,
+.face-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px 5px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: none;
+  cursor: default;
+  font-size: 13px;
+}
+.word-form .tpl-row:hover { background: none; }
+.word-form .tpl-row:has(input:checked) { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: none; }
+.word-form .tpl-chip,
+.face-chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 62px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.word-form .tpl-chip input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.word-form .tpl-chip:has(input:checked),
+.face-chip.on { border-color: var(--accent); background: var(--accent); color: #1a1310; font-weight: 600; }
+.word-form .tpl-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.word-form .tpl-chip:has(input:disabled) { opacity: 0.45; cursor: not-allowed; }
+.face-rows { display: grid; gap: 6px; }
+.face-hint, .face-note { margin: 0 0 8px; font-size: 12px; line-height: 1.4; }
+.face-note:empty { display: none; }
 
 /* Add/edit card modal */
 dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
@@ -2494,6 +2551,7 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
   background-color: var(--surface);
 }
 .template-desc {
+  white-space: pre-line;
   margin: 2px 0 0;
   font-size: 12px;
   line-height: 1.35;
@@ -2842,6 +2900,9 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
     left: 0; right: 0; top: auto; bottom: 0; width: auto; transform: none;
     max-height: 80dvh; border-radius: 18px 18px 0 0; border-bottom: 0;
     padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    /* Not the centred pop: its translate(-50%, -50%) threw the panel into
+       the top-left corner for a moment before it settled at the bottom. */
+    animation: sheet-up 0.18s ease-out;
   }
 
   /* The word pop-up rises from the bottom, where a thumb already is, rather
@@ -3410,10 +3471,15 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
           </div>
           <div id="previewFace" class="preview-face card-face" aria-live="polite"></div>
         </div>
-        <p class="modal-section-label">Fields</p>
+        <p class="modal-section-label">On this card</p>
+        <p class="muted face-hint">Choose what the front and the back show. This card only — "Save as a card type" keeps it for new cards too.</p>
+        <div id="previewFaces" class="face-rows"></div>
+        <p id="previewFacesNote" class="muted face-note" aria-live="polite"></p>
+        <p class="modal-section-label">What it says</p>
         <div id="modalFields" class="modal-fields"></div>
         <menu>
-          <button id="previewDone" value="cancel" type="submit">Done</button>
+          <button id="previewSaveType" type="button">Save as a card type…</button>
+          <button id="previewDone" value="cancel" type="submit">Save</button>
         </menu>
       </form>
     </dialog>

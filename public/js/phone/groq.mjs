@@ -150,3 +150,87 @@ export async function testKey({ key, model = GROQ.model, ...opts }) {
   }
   return { ok: false, error: await reasonFor(response) };
 }
+
+// ── Pictures. Groq's chat models that see come and go (and a retired one
+// fails as "doesn't know that model"), so the one to use is picked from the
+// account's own model list, best first, once per page.
+const VISION_PREFERENCE = [/llama-4-maverick/i, /llama-4-scout/i, /vision|[-_/]vl\b|-vl-/i];
+let visionChoice = null;
+export function pickVisionModel(ids = []) {
+  for (const rule of VISION_PREFERENCE) {
+    const hit = ids.find((id) => rule.test(id));
+    if (hit) return hit;
+  }
+  return "";
+}
+export async function visionModel({ key, ...opts }) {
+  const { fetchImpl } = { ...defaults, ...opts };
+  if (visionChoice?.key === key) return visionChoice.model;
+  const response = await fetchImpl(`${GROQ.baseUrl}/models`, {
+    headers: { Authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => null);
+  if (!response?.ok) throw new GroqError(await reasonFor(response), response?.status || 0);
+  const ids = ((await response.json().catch(() => null))?.data || []).map((m) => m.id).filter(Boolean);
+  const model = pickVisionModel(ids);
+  if (!model) throw new GroqError("Groq has no model that reads pictures on this account right now.");
+  visionChoice = { key, model };
+  return model;
+}
+export function forgetVisionModel() {
+  visionChoice = null;
+}
+
+// The lines of text in a picture (a data: URL), top to bottom, as the
+// computer's OCR gives them: { text, chrome }. No positions — a chat model's
+// guesses at where a line sits are too loose to draw.
+export async function readPicture({ key, dataUrl, language = "", patient = true, ...opts }) {
+  const { fetchImpl, sleep } = { ...defaults, ...opts };
+  const model = await visionModel({ key, fetchImpl });
+  const lang = language ? ` The text is mostly ${language}.` : "";
+  const prompt =
+    "Read every line of text in this picture, top to bottom, the way it is laid out." +
+    lang +
+    " Copy each line exactly as written: the same characters (never switch Traditional and Simplified Chinese), the same punctuation, no translation, no corrections." +
+    " Mark a line \"chrome\": true when it is the interface around the content rather than the content itself: a clock, battery, app or menu names, buttons, like/share counts." +
+    ' Answer with JSON only: {"lines":[{"text":"…","chrome":false}]}, or {"lines":[]} when there is no text.';
+  const response = await send(
+    () => [
+      `${GROQ.baseUrl}/chat/completions`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          temperature: 0,
+          messages: [
+            {
+              role: "user",
+              content: [
+                { type: "text", text: prompt },
+                { type: "image_url", image_url: { url: dataUrl } },
+              ],
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(90_000),
+      },
+    ],
+    { fetchImpl, patient, sleep },
+  );
+  if (response?.status === 404) forgetVisionModel();
+  if (!response?.ok) throw new GroqError(await reasonFor(response), response?.status || 0);
+  const payload = await response.json().catch(() => null);
+  const content = jsonText(payload?.choices?.[0]?.message?.content || "");
+  let lines;
+  try {
+    lines = JSON.parse(content)?.lines;
+  } catch {
+    lines = null;
+  }
+  if (!Array.isArray(lines)) throw new GroqError("Groq's answer wasn't the list of lines it was asked for.");
+  return lines
+    .map((line) => (typeof line === "string" ? { text: line } : line))
+    .map((line) => ({ text: String(line?.text ?? "").trim(), chrome: Boolean(line?.chrome) }))
+    .filter((line) => line.text);
+}

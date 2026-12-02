@@ -34,6 +34,100 @@ def open_player(page):
     page.wait_for_selector("#transcript .line .word")
 
 
+# Everything on screen that reaches past its edges, as "tag#id.class [left,
+# right]". Only a box that scrolls sideways on purpose may hold something
+# wider; anything else past the edge is cut off or off the screen.
+OFF_SCREEN = """() => {
+  const W = innerWidth, out = [];
+  // Only a box that scrolls sideways on purpose may hold something wider than
+  // the screen; anything else past the edge is cut off or off the screen.
+  const scrolls = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const x = getComputedStyle(a).overflowX;
+      if ((x === "auto" || x === "scroll") && a.scrollWidth > a.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  for (const el of document.querySelectorAll("body *")) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > innerHeight * 4) continue;
+    if ((r.right > W + 1 || r.left < -1) && !scrolls(el)) out.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${String(el.className).split(" ")[0]} [${Math.round(r.left)}, ${Math.round(r.right)}]`);
+  }
+  return { W, out: out.slice(0, 12) };
+}"""
+
+
+# Boxes drawn on top of other boxes in the same layer (a floating bar, a
+# dialog or the player's buttons over the picture are layers of their own),
+# and controls whose text sits against their edge.
+OVERLAPS = """() => {
+  // Boxes: anything drawn as a box (background, border, shadow) or a control.
+  const W = innerWidth, H = innerHeight;
+  const isLayer = (el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const p = getComputedStyle(a).position;
+      if (p === "fixed" || p === "sticky") return a;
+      if (a.tagName === "DIALOG" && a.open) return a;
+      if (a.classList?.contains("phone-stage")) return a; // the player's controls, over the picture
+    }
+    return null;
+  };
+  const boxes = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (!el.getClientRects().length) continue;
+    if (el.closest(".accent-dial, details[open] > .overflow-list")) continue; // the dial's ring, an open menu: over things on purpose
+    const shut = el.closest("details:not([open])");
+    if (shut && !el.closest("summary")) continue; // a closed menu's contents aren't drawn
+    if (el.tagName === "VIDEO" && !el.getAttribute("src")) continue; // an empty player, under its "no video" note
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || Number(cs.opacity) < 0.05) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    const drawn = (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || cs.backgroundImage !== "none" ||
+      parseFloat(cs.borderTopWidth) + parseFloat(cs.borderLeftWidth) > 0 || /^(BUTTON|INPUT|SELECT|TEXTAREA|IMG|VIDEO)$/.test(el.tagName);
+    if (!drawn) continue;
+    boxes.push({ el, r, layer: isLayer(el), cs });
+  }
+  const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}`;
+  const overlaps = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.layer !== b.layer) continue; // a floating layer over the page is meant to be over it
+    const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+    const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (x > 2 && y > 2) overlaps.push(`${name(a.el)} × ${name(b.el)} (${Math.round(x)}×${Math.round(y)})`);
+  }
+  // Tight content: a control whose padding leaves its text against the edge.
+  const tight = [];
+  for (const { el, cs, r } of boxes) {
+    if (!/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.matches(".phone-chip,.phone-pill,.toast,.tpl-row,.face-row")) continue;
+    const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight);
+    const text = (el.value || el.textContent || "").trim();
+    if (text && r.width > 40 && (pl < 6 || pr < 6) && cs.textAlign !== "center" && cs.justifyContent !== "center") tight.push(`${name(el)} pad ${pl}/${pr}`);
+    if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== "visible" && cs.textOverflow !== "ellipsis" && el.tagName !== "INPUT") tight.push(`${name(el)} text cut`);
+  }
+  return { overlaps: [...new Set(overlaps)].slice(0, 25), tight: [...new Set(tight)].slice(0, 25) };
+}"""
+
+
+def tiny_png(width=64, height=40):
+    """A real PNG (the page decodes it before sending it to Groq)."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\x00" + b"\xff\xee\xdd" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 def own_api_requests(groq, url):
     return [r["url"] for r in groq.requests if r["url"].startswith(url) and "/api/" in r["url"]]
 
@@ -100,7 +194,7 @@ class PhoneEdition(PhoneEditionTestCase):
         for selector in ("#sourceUrl", "#queueUrl", "#phoneButton", ".import-bar", "#locateWords"):
             with self.subTest(selector=selector):
                 self.assertFalse(page.locator(selector).is_visible())
-        # Adding a video is the ＋ in the bottom bar, which presses the folder button.
+        # Adding something is the ＋ in the bottom bar, which opens the choices.
         self.assertTrue(page.locator(".phone-tab-add").is_visible())
         page.locator("#phoneSettings").tap()
         pages = page.evaluate("[...document.querySelectorAll('.settings-wheel [role=option], .settings-wheel li')].map(e => e.textContent.trim()).filter(Boolean)")
@@ -116,20 +210,28 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertIn("on", page.locator('.phone-tab[data-tab="study"]').get_attribute("class"))
 
         open_player(page)
-        # Full screen: no bars, the picture fills the window, one line shows.
+        # Full screen: no bars; the picture on top, the whole transcript
+        # under it, scrolling, clear of the side buttons.
         self.assertFalse(page.locator(".phone-nav").is_visible())
         self.assertFalse(page.locator(".topbar").is_visible())
         box = page.locator(".media-pane").bounding_box()
         self.assertEqual((box["x"], box["y"], box["width"]), (0, 0, 390))
+        video = page.locator("#video").bounding_box()
+        pane = page.locator(".transcript-pane").bounding_box()
+        side = page.locator(".phone-side").bounding_box()
+        self.assertGreaterEqual(pane["y"], video["y"] + video["height"])
+        self.assertLessEqual(pane["x"] + pane["width"], side["x"] + 1)
         shown = page.evaluate("[...document.querySelectorAll('#transcript .line')].filter(l => l.getClientRects().length).length")
-        self.assertLessEqual(shown, 2)
+        self.assertEqual(shown, page.evaluate("document.querySelectorAll('#transcript .line').length"))
+        self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#transcript')).overflowY"), "auto")
         self.assertIn("Sample lesson", page.inner_text("#phoneStageBack"))
         first = page.evaluate("document.querySelector('#transcript .line.active')?.dataset.index ?? null")
-        # Swipe up: the next line.
+        # Swipe up on the picture: the next line.
         page.locator("#phoneSide, .phone-side").first.wait_for()
-        page.mouse.move(195, 300)
+        y = video["y"] + video["height"] - 20
+        page.mouse.move(150, y)
         page.mouse.down()
-        page.mouse.move(195, 180, steps=4)
+        page.mouse.move(150, y - 120, steps=4)
         page.mouse.up()
         page.wait_for_function(f"document.querySelector('#transcript .line.active')?.dataset.index !== {json.dumps(first)}")
         # Pinyin off and on from the side.
@@ -157,6 +259,249 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertFalse(page.locator(".translate-bar").is_visible())
         page.locator("#phoneLangs").tap()
         self.assertTrue(page.locator(".translate-bar").is_visible())
+
+    def test_plus_offers_every_way_in_and_a_picture_is_read_like_on_a_computer(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.locator(".phone-tab-add").tap()
+        page.wait_for_selector("#phoneAdd:not([hidden])")
+        shown = page.evaluate("[...document.querySelectorAll('#phoneAdd .phone-add-choice')].filter(b => b.getClientRects().length).map(b => b.dataset.add)")
+        for choice in ("file", "link", "picture", "photo"):
+            self.assertIn(choice, shown)
+        self.assertEqual(page.locator("#phoneCamera").get_attribute("capture"), "environment")
+        # Nothing in the sheet sits on anything else, or runs off the screen.
+        self.assertEqual(page.evaluate(OVERLAPS)["overlaps"], [])
+        self.assertEqual(page.evaluate(OFF_SCREEN)["out"], [])
+        # A link with no computer linked says what to do rather than failing.
+        page.locator('.phone-add-choice[data-add="link"]').tap()
+        self.assertIn("computer", page.inner_text(".phone-add-note"))
+        # Back closes the sheet first.
+        self.assertTrue(page.evaluate("window.stelePhoneBack()"))
+        self.assertFalse(page.locator("#phoneAdd").is_visible())
+
+        page.locator(".phone-tab-add").tap()
+        with page.expect_file_chooser() as chooser:
+            page.locator('.phone-add-choice[data-add="picture"]').tap()
+        chooser.value.set_files({"name": "menu.png", "mimeType": "image/png", "buffer": tiny_png()})
+        # The picture's three lines replace the sample lesson's.
+        page.wait_for_function("/頭髮|头发/.test(document.querySelector('#transcript').textContent) && document.querySelectorAll('#transcript .line').length <= 3", timeout=15000)
+        # Read by Groq's model that sees, sent shrunk as a JPEG.
+        self.assertEqual(groq.pictures[-1]["model"], "meta-llama/llama-4-scout-17b-16e-instruct")
+        self.assertTrue(groq.pictures[-1]["image"].startswith("data:image/jpeg"))
+        # The player shows the picture where the video goes, the lines under
+        # it to tap, and none of the playing buttons.
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneScreen"), "player")
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneMedia"), "picture")
+        picture = page.locator("#imageView").bounding_box()
+        pane = page.locator(".transcript-pane").bounding_box()
+        self.assertGreater(picture["height"], 100)
+        self.assertGreaterEqual(pane["y"], picture["y"] + picture["height"] - 1)
+        for side in ("replay", "slow", "fast"):
+            self.assertFalse(page.locator(f'.phone-side-button[data-side="{side}"]').is_visible())
+        self.assertTrue(page.locator('.phone-side-button[data-side="save"]').is_visible())
+        self.assertIn("menu.png", page.inner_text("#phoneStageBack"))
+        # The clock at the top is folded away, as on a computer.
+        visible = page.evaluate("[...document.querySelectorAll('#transcript .line')].filter(l => l.getClientRects().length).map(l => l.textContent)")
+        self.assertFalse(any("9:41" in line for line in visible))
+        page.locator("#transcript .word").first.tap()
+        page.wait_for_selector(".word-bubble:not(.hidden)")
+
+        # Home: Continue shows the picture; a video file brings the player back.
+        page.keyboard.press("Escape")
+        self.assertTrue(page.evaluate("window.stelePhoneBack()"))
+        self.assertIn("has-thumb", page.locator("#phoneContinue").get_attribute("class"))
+        page.locator(".phone-tab-add").tap()
+        with page.expect_file_chooser() as chooser:
+            page.locator('.phone-add-choice[data-add="file"]').tap()
+        chooser.value.set_files(CLIP)
+        page.wait_for_function("document.documentElement.dataset.phoneMedia === 'video'")
+        self.assertTrue(page.locator("#video").is_visible())
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_the_player_speeds_scrolls_switches_script_and_notes_slide_away(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.set_input_files("#videoInput", CLIP)
+        page.locator("#transcribeFile").tap()
+        page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
+
+        # Slow and Fast move the speed half a step at a time, 0.5× to 2×,
+        # and the button that moved it says the speed.
+        rate = lambda: page.evaluate("document.querySelector('#video').playbackRate")
+        page.locator('[data-side="slow"]').tap()
+        self.assertEqual(rate(), 0.5)
+        self.assertEqual(page.inner_text('[data-side="slow"] span'), ".5×")
+        self.assertTrue(page.locator('[data-side="slow"]').is_disabled())
+        for _ in range(3):
+            page.locator('[data-side="fast"]').tap()
+        self.assertEqual(rate(), 2)
+        self.assertTrue(page.locator('[data-side="fast"]').is_disabled())
+        self.assertEqual(page.inner_text('[data-side="fast"] span'), "2×")
+        page.locator('[data-side="slow"]').tap()
+        page.locator('[data-side="slow"]').tap()
+        self.assertEqual(rate(), 1)
+        self.assertEqual(page.inner_text('[data-side="fast"] span'), "Fast")
+
+        # 简 / 繁 switches the transcript's script.
+        self.assertTrue(page.locator("#phoneScript").is_visible())
+        words = "[...document.querySelectorAll('#transcript .word')].map(w => w.dataset.word).join('')"
+        page.locator("#phoneScript").tap()
+        page.wait_for_function(f"{words}.includes('头发')")
+        page.locator("#phoneScript").tap()
+        page.wait_for_function(f"{words}.includes('頭髮')")
+
+        # Scrolled to a line, ▶ starts there.
+        page.evaluate("""() => {
+            const box = document.querySelector('#transcript');
+            const line = box.querySelectorAll('.line')[1];
+            box.dispatchEvent(new Event('wheel'));
+            box.scrollTop = line.offsetTop - box.offsetTop;
+            box.dispatchEvent(new Event('scroll'));
+        }""")
+        page.wait_for_selector('#transcript .line.phone-aim[data-index="1"]')
+        start = page.evaluate("""() => {
+            const video = document.querySelector('#video');
+            video.muted = true;
+            video.play().catch(() => {});
+            const at = video.currentTime;
+            video.pause();
+            return at;
+        }""")
+        self.assertGreaterEqual(start, 1.5)
+
+        # A note slides away sideways.
+        page.evaluate("import('./js/toast.mjs').then(m => m.showToast('Ready.', { duration: 30000 }))")
+        toast = page.locator(".toast").bounding_box()
+        x, y = toast["x"] + 30, toast["y"] + toast["height"] / 2
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 150, y, steps=6)
+        page.mouse.up()
+        page.wait_for_selector(".toast", state="detached")
+
+        # Home shows a picture from the video.
+        page.locator("#phoneStageBack").tap()
+        page.wait_for_selector("#videoList .video-row.has-thumb")
+        self.assertIn("data:image/jpeg", page.evaluate("getComputedStyle(document.querySelector('#videoList .video-row.has-thumb')).backgroundImage"))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_replay_plays_the_line_once_and_the_transcript_keeps_following(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.set_input_files("#videoInput", CLIP)
+        page.locator("#transcribeFile").tap()
+        page.wait_for_function("document.querySelectorAll('#transcript .line').length >= 2", timeout=20000)
+        page.evaluate("document.querySelector('#video').muted = true")
+        # A tap on the picture plays; the transcript follows the next line to
+        # the top straight away (it used to wait eight seconds after a tap).
+        video = page.locator("#video").bounding_box()
+        page.mouse.click(video["x"] + 60, video["y"] + video["height"] / 2)
+        page.wait_for_function("document.querySelector('#transcript .line.active')?.dataset.index === '1'", timeout=10000)
+        page.wait_for_timeout(700)
+        gap = page.evaluate("""() => {
+            const box = document.querySelector('#transcript').getBoundingClientRect();
+            return document.querySelector('#transcript .line.active').getBoundingClientRect().top - box.top;
+        }""")
+        self.assertLess(abs(gap), 30)
+        # Replay: once, from the line's start, not the computer's loop.
+        page.evaluate("document.querySelector('#video').pause()")
+        page.locator('[data-side="replay"]').tap()
+        self.assertFalse(page.evaluate("document.querySelector('#video').paused"))
+        self.assertNotEqual(page.evaluate("document.querySelector('#loopLine')?.getAttribute('aria-pressed')"), "true")
+        page.evaluate("document.querySelector('#video').pause()")
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_a_card_chooses_its_own_faces_and_keeps_them_as_a_card_type(self):
+        page, _ = self.phone()
+        set_up_groq(page)
+        open_player(page)
+        page.locator("#transcript .line .word").first.tap()
+        page.locator(".bubble-save").tap()
+        page.wait_for_selector("#cardModal[open]")
+        # Front and Back on lines of their own.
+        self.assertRegex(page.inner_text("#templateDesc"), r"^Front: .+\nBack: .+")
+        page.locator("#openPreview").tap()
+        page.wait_for_selector("#previewDialog[open]")
+        page.locator('.face-chip[data-key="pinyin"][data-face="front"]').tap()
+        self.assertEqual(page.get_attribute('.face-chip[data-key="pinyin"][data-face="front"]', "aria-pressed"), "true")
+        self.assertEqual(page.get_attribute('.face-chip[data-key="pinyin"][data-face="back"]', "aria-pressed"), "false")
+        self.assertIn("can't be on both sides", page.inner_text("#previewFacesNote"))
+        # Kept as a card type: Save says why it's grey until there's a name.
+        page.locator("#previewSaveType").tap()
+        page.wait_for_selector("#templateDialog[open]")
+        self.assertTrue(page.locator("#tplSave").is_disabled())
+        self.assertIn("name", page.inner_text("#tplError"))
+        self.assertTrue(page.locator("#tplError").is_visible())
+        page.fill("#tplName", "Pinyin first")
+        page.locator("#tplSave").tap()
+        page.wait_for_selector("#templateDialog", state="hidden")
+        self.assertEqual(page.inner_text("#templateTriggerName"), "Pinyin first")
+        page.locator("#previewDone").tap()
+        page.locator("#modalSave").tap()
+        page.wait_for_selector("#cardModal", state="hidden")
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_every_screen_fits_the_phone_whatever_its_width(self):
+        # A long title on one line once made the Continue card a button as
+        # wide as the title: 583px on a 360px screen.
+        long_name = Path(self._site.name).parent / "【街頭訪問】你覺得台灣最好吃的夜市小吃是什麼？大家的答案都不一樣喔.mp4"
+        long_name.write_bytes(Path(CLIP).read_bytes())
+        self.addCleanup(long_name.unlink)
+        for width, height in [(320, 640), (360, 760), (412, 915), (448, 998)]:
+            with self.subTest(width=width):
+                context = self.browser.new_context(
+                    viewport={"width": width, "height": height}, device_scale_factor=2.6,
+                    is_mobile=True, has_touch=True, reduced_motion="reduce",
+                )
+                self.addCleanup(context.close)
+                page, _ = self.phone(context=context)
+                set_up_groq(page)
+                page.set_input_files("#videoInput", str(long_name))
+                page.locator("#transcribeFile").tap()
+                page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
+                screens = {"player": page.evaluate(OFF_SCREEN)["out"]}
+                page.locator("#phoneStageBack").tap()
+                page.wait_for_selector("#phoneContinue.has-thumb")
+                screens["home"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator('.phone-tab[data-tab="cards"]').tap()
+                screens["cards"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator("#phoneSettings").tap()
+                for i in range(page.locator(".phone-settings-card").count()):
+                    page.locator(".phone-settings-card").nth(i).tap()
+                    screens[f"settings {i}"] = page.evaluate(OFF_SCREEN)["out"]
+                self.assertEqual({k: v for k, v in screens.items() if v}, {})
+
+    def test_no_box_sits_on_another_and_a_tap_draws_no_ring(self):
+        page, _ = self.phone()
+        set_up_groq(page)
+        # A tapped text box: a quieter border, no ring outside it.
+        page.locator("#phoneSettings").tap()
+        found = {}
+        for i in range(page.locator(".phone-settings-card").count()):
+            page.locator(".phone-settings-card").nth(i).tap()
+            found[f"settings {i}"] = page.evaluate(OVERLAPS)
+        page.locator("#phoneBack").tap()
+        found["home"] = page.evaluate(OVERLAPS)
+        open_player(page)
+        page.locator("#transcript .line .word").first.tap()
+        page.locator(".bubble-save").tap()
+        page.wait_for_selector("#cardModal[open]")
+        found["add a card"] = page.evaluate(OVERLAPS)
+        page.locator("#openPreview").tap()
+        found["preview"] = page.evaluate(OVERLAPS)
+        page.locator("#modalFields input").first.tap()
+        self.assertEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), "none")
+        page.locator("#previewSaveType").tap()
+        found["template editor"] = page.evaluate(OVERLAPS)
+        page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
+        page.locator("#modalSave").count()
+        page.locator("#phoneStageBack").tap()
+        page.locator('.phone-tab[data-tab="cards"]').tap()
+        found["cards"] = page.evaluate(OVERLAPS)
+        problems = {k: v for k, v in found.items() if v["overlaps"] or v["tight"]}
+        self.maxDiff = None
+        self.assertEqual(problems, {})
 
     def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)

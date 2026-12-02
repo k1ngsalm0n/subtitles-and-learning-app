@@ -184,6 +184,9 @@ const els = {
   modalFields: document.querySelector("#modalFields"),
   openPreview: document.querySelector("#openPreview"),
   previewDialog: document.querySelector("#previewDialog"),
+  previewFaces: document.querySelector("#previewFaces"),
+  previewFacesNote: document.querySelector("#previewFacesNote"),
+  previewSaveType: document.querySelector("#previewSaveType"),
   modalDeckList: document.querySelector("#modalDeckList"),
   modalNewDeck: document.querySelector("#modalNewDeck"),
   modalRenameError: document.querySelector("#modalRenameError"),
@@ -1046,6 +1049,13 @@ function setupImagesMode() {
       }));
       state.activeIndex = 0;
       state.showChrome = false;
+      // The picture is what's open now, not the saved video that was. Left
+      // current, Translate became that video's Update and put its lines back
+      // over the picture's, and a card saved from the picture pointed at it.
+      state.currentSourceId = null;
+      state.wordTimings = [];
+      renderVideos();
+      syncTranslateButton(els);
       renderAll(els);
       // Lines loaded from a subtitle file get their pronunciation line from
       // loadSubtitles(); these bypass that, so ask for it here or a screenshot
