@@ -950,3 +950,85 @@
 :root[data-edition="phone"] .card-item.revealable:hover { border-color: var(--border); }
 :root[data-edition="phone"] .video-row.video-ready:hover,
 :root[data-edition="phone"] .deck-nav-item:hover:not(.active) { background-color: inherit; }
+
+/* ── ＋: what to learn from (shell.mjs). A sheet from the bottom, one row
+   per kind of thing: a file, a link, a picture, a photo, a pasted picture. */
+.phone-add {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.45);
+}
+.phone-add[hidden] { display: none; }
+.phone-add-panel {
+  width: 100%;
+  max-height: calc(100dvh - var(--inset-top) - 24px);
+  overflow-y: auto;
+  padding: 8px 14px calc(14px + var(--inset-bottom));
+  border-radius: 24px 24px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  animation: sheet-up 0.2s ease-out;
+}
+.phone-add-grip { display: block; width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 99px; background: var(--border); }
+:root[data-edition="phone"] .phone-add-panel h2 { margin: 0 4px 10px; font-size: 20px; }
+:root[data-edition="phone"] .phone-add-choice {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-2);
+  color: var(--text);
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  box-shadow: none;
+}
+:root[data-edition="phone"] .phone-add-choice[hidden] { display: none; }
+:root[data-edition="phone"] .phone-add-choice:active { background: var(--surface-3); }
+.phone-add-choice i {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+.phone-add-choice svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.phone-add-choice span { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.phone-add-choice b { font-size: 15px; font-weight: 600; }
+.phone-add-choice small { color: var(--muted); font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+/* A link with no computer linked still opens: it says what's needed. */
+.phone-add-choice.phone-add-off i { background: var(--surface-3); color: var(--muted); }
+.phone-add-note { margin: 4px 4px 10px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+:root[data-edition="phone"] .phone-add-go { height: 34px; margin-top: 8px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+:root[data-edition="phone"] .phone-add-cancel { width: 100%; height: 48px; margin-top: 2px; border: 0; border-radius: 16px; background: none; color: var(--muted); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .phone-add-panel { animation: none; } }
+
+/* ── A picture in the player (Images mode): where the video would be,
+   taller, since a screenshot is usually upright. Nothing to play, so the
+   playing controls go. */
+:root[data-phone-screen="player"][data-phone-media="picture"] { --picture-h: min(100vw, 44dvh); }
+:root[data-phone-screen="player"] :is(.image-view, .image-highlight) {
+  inset: auto 0 auto 0;
+  top: calc(52px + var(--inset-top));
+  height: var(--picture-h);
+}
+:root[data-phone-screen="player"] #imagePane { display: none; }
+:root[data-phone-media="picture"] :is(.phone-side-button[data-side="replay"], .phone-side-button[data-side="slow"], .phone-side-button[data-side="fast"], .phone-progress, .phone-play-hint) { display: none; }
+:root[data-edition="phone"] #imageBrowse { display: none !important; }
+/* The link box stays on Home while a picture is open. */
+:root[data-edition="phone"][data-linked="yes"] :is(#sourceUrl, #queueUrl)[hidden] { display: block !important; }
+/* A screenshot's interface lines, folded away: a button with room inside. */
+:root[data-edition="phone"] .chrome-toggle { height: 38px; margin: 6px 0 0 14px; padding: 0 16px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.75); font-size: 13.5px; }
+:root[data-theme="light"] .phone-add-choice i { color: color-mix(in srgb, var(--accent) 55%, #3a2000); background: color-mix(in srgb, var(--accent) 22%, transparent); }

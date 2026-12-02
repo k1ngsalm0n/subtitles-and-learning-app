@@ -8,11 +8,11 @@
 // own prompts from shared/), pinyin, word cuts and script conversion from
 // CC-CEDICT (zh.mjs), and keep each video with its transcript (store.mjs).
 // Links (YouTube and the rest) go to the reader's computer when this phone is
-// linked to one (remote.mjs). What else needs a computer — screenshots,
-// backups to a folder, Tailscale, Claude Code — answers 404 with a sentence
+// linked to one (remote.mjs). Pictures and screenshots are read by a Groq
+// model that sees (readPicture). What else needs a computer — backups to a folder, Tailscale, Claude Code — answers 404 with a sentence
 // saying so, and the page hides its buttons (data-edition="phone").
 
-import { GROQ, MAX_UPLOAD_BYTES, GroqError, chatJson, transcribe, testKey } from "./groq.mjs";
+import { GROQ, MAX_UPLOAD_BYTES, GroqError, chatJson, transcribe, testKey, readPicture } from "./groq.mjs";
 import { audioPieces } from "./audio.mjs";
 import { cuesFrom, wordsFrom, toSrt, languageCode, offeredCodes, notOfferedMessage } from "./subtitles.mjs";
 import { romanizeLine, convertLine, scriptOf } from "./zh.mjs";
@@ -73,6 +73,8 @@ export function createEngine({
   objectUrl = (blob) => URL.createObjectURL(blob),
   now = () => Date.now(),
   // Stroke order, in the pieces scripts/build-phone.mjs cut it into.
+  // A picture made small enough for Groq (it takes up to 4 MB as a data: URL).
+  shrinkImage = shrinkPicture,
   loadStrokeShard = (n) =>
     fetch(new URL(`../../data/strokes/${n}.json`, import.meta.url)).then((r) => (r.ok ? r.json() : {})),
 } = {}) {
@@ -417,6 +419,24 @@ export function createEngine({
       }
     }
 
+    // A picture or screenshot: its lines, as server/ocr.mjs answers, without
+    // boxes (nothing to draw over the picture; the lines are what matter).
+    if (p === "/api/ocr-image" && method === "POST") {
+      const file = init.body;
+      if (!(file instanceof Blob) || !file.size) return json({ error: "Choose a picture." }, 400);
+      if (!/^image\//.test(file.type || header(init, "Content-Type"))) return json({ error: "That isn't an image file." }, 415);
+      const key = config()?.apiKey;
+      if (!key) return json({ error: NO_KEY }, 400);
+      const code = header(init, "X-Stele-Language");
+      try {
+        const dataUrl = await shrinkImage(file);
+        const lines = await readPicture({ key, dataUrl, language: code ? languageName(code) : "", ...groq });
+        return json({ lines: lines.map((line) => ({ ...line, box: null, chars: null })) });
+      } catch (error) {
+        return json({ error: error instanceof GroqError ? error.message : "Couldn't read that picture." }, error?.status === 429 ? 429 : 502);
+      }
+    }
+
     // The phone's own voices are good: the browser speaks.
     if (p === "/api/voices") return json({ languages: [], prefer: "browser" });
     // server/strokes.mjs's answer: { 你: { strokes, medians } }, unknown
@@ -443,4 +463,19 @@ export function createEngine({
   // shows the way it shows a server's.
   return (path, init) =>
     route(path, init).catch((error) => json({ error: error?.message || "Something went wrong." }, 500));
+}
+
+// At most 1600 px on the long side, as a JPEG: a phone photo is 12 MP and
+// several MB, and text stays readable at this size.
+export async function shrinkPicture(blob, max = 1600) {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+  const w = Math.max(1, Math.round(bitmap.width * scale));
+  const h = Math.max(1, Math.round(bitmap.height * scale));
+  const canvas = globalThis.document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+  bitmap.close?.();
+  return canvas.toDataURL("image/jpeg", 0.85);
 }

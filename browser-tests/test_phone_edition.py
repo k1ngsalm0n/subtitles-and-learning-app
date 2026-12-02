@@ -114,6 +114,20 @@ OVERLAPS = """() => {
 }"""
 
 
+def tiny_png(width=64, height=40):
+    """A real PNG (the page decodes it before sending it to Groq)."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\x00" + b"\xff\xee\xdd" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 def own_api_requests(groq, url):
     return [r["url"] for r in groq.requests if r["url"].startswith(url) and "/api/" in r["url"]]
 
@@ -180,7 +194,7 @@ class PhoneEdition(PhoneEditionTestCase):
         for selector in ("#sourceUrl", "#queueUrl", "#phoneButton", ".import-bar", "#locateWords"):
             with self.subTest(selector=selector):
                 self.assertFalse(page.locator(selector).is_visible())
-        # Adding a video is the ＋ in the bottom bar, which presses the folder button.
+        # Adding something is the ＋ in the bottom bar, which opens the choices.
         self.assertTrue(page.locator(".phone-tab-add").is_visible())
         page.locator("#phoneSettings").tap()
         pages = page.evaluate("[...document.querySelectorAll('.settings-wheel [role=option], .settings-wheel li')].map(e => e.textContent.trim()).filter(Boolean)")
@@ -245,6 +259,63 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertFalse(page.locator(".translate-bar").is_visible())
         page.locator("#phoneLangs").tap()
         self.assertTrue(page.locator(".translate-bar").is_visible())
+
+    def test_plus_offers_every_way_in_and_a_picture_is_read_like_on_a_computer(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.locator(".phone-tab-add").tap()
+        page.wait_for_selector("#phoneAdd:not([hidden])")
+        shown = page.evaluate("[...document.querySelectorAll('#phoneAdd .phone-add-choice')].filter(b => b.getClientRects().length).map(b => b.dataset.add)")
+        for choice in ("file", "link", "picture", "photo"):
+            self.assertIn(choice, shown)
+        self.assertEqual(page.locator("#phoneCamera").get_attribute("capture"), "environment")
+        # Nothing in the sheet sits on anything else, or runs off the screen.
+        self.assertEqual(page.evaluate(OVERLAPS)["overlaps"], [])
+        self.assertEqual(page.evaluate(OFF_SCREEN)["out"], [])
+        # A link with no computer linked says what to do rather than failing.
+        page.locator('.phone-add-choice[data-add="link"]').tap()
+        self.assertIn("computer", page.inner_text(".phone-add-note"))
+        # Back closes the sheet first.
+        self.assertTrue(page.evaluate("window.stelePhoneBack()"))
+        self.assertFalse(page.locator("#phoneAdd").is_visible())
+
+        page.locator(".phone-tab-add").tap()
+        with page.expect_file_chooser() as chooser:
+            page.locator('.phone-add-choice[data-add="picture"]').tap()
+        chooser.value.set_files({"name": "menu.png", "mimeType": "image/png", "buffer": tiny_png()})
+        # The picture's three lines replace the sample lesson's.
+        page.wait_for_function("/頭髮|头发/.test(document.querySelector('#transcript').textContent) && document.querySelectorAll('#transcript .line').length <= 3", timeout=15000)
+        # Read by Groq's model that sees, sent shrunk as a JPEG.
+        self.assertEqual(groq.pictures[-1]["model"], "meta-llama/llama-4-scout-17b-16e-instruct")
+        self.assertTrue(groq.pictures[-1]["image"].startswith("data:image/jpeg"))
+        # The player shows the picture where the video goes, the lines under
+        # it to tap, and none of the playing buttons.
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneScreen"), "player")
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneMedia"), "picture")
+        picture = page.locator("#imageView").bounding_box()
+        pane = page.locator(".transcript-pane").bounding_box()
+        self.assertGreater(picture["height"], 100)
+        self.assertGreaterEqual(pane["y"], picture["y"] + picture["height"] - 1)
+        for side in ("replay", "slow", "fast"):
+            self.assertFalse(page.locator(f'.phone-side-button[data-side="{side}"]').is_visible())
+        self.assertTrue(page.locator('.phone-side-button[data-side="save"]').is_visible())
+        self.assertIn("menu.png", page.inner_text("#phoneStageBack"))
+        # The clock at the top is folded away, as on a computer.
+        visible = page.evaluate("[...document.querySelectorAll('#transcript .line')].filter(l => l.getClientRects().length).map(l => l.textContent)")
+        self.assertFalse(any("9:41" in line for line in visible))
+        page.locator("#transcript .word").first.tap()
+        page.wait_for_selector(".word-bubble:not(.hidden)")
+
+        # Home: Continue shows the picture; a video file brings the player back.
+        page.keyboard.press("Escape")
+        self.assertTrue(page.evaluate("window.stelePhoneBack()"))
+        self.assertIn("has-thumb", page.locator("#phoneContinue").get_attribute("class"))
+        page.locator(".phone-tab-add").tap()
+        with page.expect_file_chooser() as chooser:
+            page.locator('.phone-add-choice[data-add="file"]').tap()
+        chooser.value.set_files(CLIP)
+        page.wait_for_function("document.documentElement.dataset.phoneMedia === 'video'")
+        self.assertTrue(page.locator("#video").is_visible())
 
     @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
     def test_the_player_speeds_scrolls_switches_script_and_notes_slide_away(self):
