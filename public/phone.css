@@ -389,8 +389,12 @@
   color: var(--on-accent);
   font-size: 22px;
 }
-.phone-reel-text { display: flex; flex-direction: column; gap: 3px; max-width: 100%; }
-.phone-reel-text b { font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* A <button> is as wide as what's in it, so a long title on one line made the
+   Continue card wider than the screen; it's the screen's width, and the
+   title gives way with "…". */
+.phone-reel { width: 100%; box-sizing: border-box; }
+.phone-reel-text { display: flex; flex-direction: column; gap: 3px; width: 100%; min-width: 0; max-width: 100%; }
+.phone-reel-text b { display: block; min-width: 0; max-width: 100%; font-size: 17px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-reel-text small { color: var(--accent); font-size: 12.5px; font-weight: 600; }
 
 :root[data-edition="phone"] .video-list-head {
