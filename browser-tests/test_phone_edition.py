@@ -34,6 +34,32 @@ def open_player(page):
     page.wait_for_selector("#transcript .line .word")
 
 
+# Everything on screen that reaches past its edges, as "tag#id.class [left,
+# right]". Only a box that scrolls sideways on purpose may hold something
+# wider; anything else past the edge is cut off or off the screen.
+OFF_SCREEN = """() => {
+  const W = innerWidth, out = [];
+  // Only a box that scrolls sideways on purpose may hold something wider than
+  // the screen; anything else past the edge is cut off or off the screen.
+  const scrolls = (el) => {
+    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
+      const x = getComputedStyle(a).overflowX;
+      if ((x === "auto" || x === "scroll") && a.scrollWidth > a.clientWidth + 1) return true;
+    }
+    return false;
+  };
+  for (const el of document.querySelectorAll("body *")) {
+    if (!el.getClientRects().length) continue;
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || Number(cs.opacity) === 0) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0 || r.bottom < 0 || r.top > innerHeight * 4) continue;
+    if ((r.right > W + 1 || r.left < -1) && !scrolls(el)) out.push(`${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}.${String(el.className).split(" ")[0]} [${Math.round(r.left)}, ${Math.round(r.right)}]`);
+  }
+  return { W, out: out.slice(0, 12) };
+}"""
+
+
 def own_api_requests(groq, url):
     return [r["url"] for r in groq.requests if r["url"].startswith(url) and "/api/" in r["url"]]
 
@@ -289,6 +315,37 @@ class PhoneEdition(PhoneEditionTestCase):
         page.locator("#previewDone").tap()
         page.locator("#modalSave").tap()
         page.wait_for_selector("#cardModal", state="hidden")
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_every_screen_fits_the_phone_whatever_its_width(self):
+        # A long title on one line once made the Continue card a button as
+        # wide as the title: 583px on a 360px screen.
+        long_name = Path(self._site.name).parent / "【街頭訪問】你覺得台灣最好吃的夜市小吃是什麼？大家的答案都不一樣喔.mp4"
+        long_name.write_bytes(Path(CLIP).read_bytes())
+        self.addCleanup(long_name.unlink)
+        for width, height in [(320, 640), (360, 760), (412, 915), (448, 998)]:
+            with self.subTest(width=width):
+                context = self.browser.new_context(
+                    viewport={"width": width, "height": height}, device_scale_factor=2.6,
+                    is_mobile=True, has_touch=True, reduced_motion="reduce",
+                )
+                self.addCleanup(context.close)
+                page, _ = self.phone(context=context)
+                set_up_groq(page)
+                page.set_input_files("#videoInput", str(long_name))
+                page.locator("#transcribeFile").tap()
+                page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
+                screens = {"player": page.evaluate(OFF_SCREEN)["out"]}
+                page.locator("#phoneStageBack").tap()
+                page.wait_for_selector("#phoneContinue.has-thumb")
+                screens["home"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator('.phone-tab[data-tab="cards"]').tap()
+                screens["cards"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator("#phoneSettings").tap()
+                for i in range(page.locator(".phone-settings-card").count()):
+                    page.locator(".phone-settings-card").nth(i).tap()
+                    screens[f"settings {i}"] = page.evaluate(OFF_SCREEN)["out"]
+                self.assertEqual({k: v for k, v in screens.items() if v}, {})
 
     def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)
