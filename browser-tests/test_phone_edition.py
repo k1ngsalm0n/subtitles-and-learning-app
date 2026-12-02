@@ -60,6 +60,60 @@ OFF_SCREEN = """() => {
 }"""
 
 
+# Boxes drawn on top of other boxes in the same layer (a floating bar, a
+# dialog or the player's buttons over the picture are layers of their own),
+# and controls whose text sits against their edge.
+OVERLAPS = """() => {
+  // Boxes: anything drawn as a box (background, border, shadow) or a control.
+  const W = innerWidth, H = innerHeight;
+  const isLayer = (el) => {
+    for (let a = el; a && a !== document.body; a = a.parentElement) {
+      const p = getComputedStyle(a).position;
+      if (p === "fixed" || p === "sticky") return a;
+      if (a.tagName === "DIALOG" && a.open) return a;
+      if (a.classList?.contains("phone-stage")) return a; // the player's controls, over the picture
+    }
+    return null;
+  };
+  const boxes = [];
+  for (const el of document.querySelectorAll("body *")) {
+    if (!el.getClientRects().length) continue;
+    if (el.closest(".accent-dial, details[open] > .overflow-list")) continue; // the dial's ring, an open menu: over things on purpose
+    const shut = el.closest("details:not([open])");
+    if (shut && !el.closest("summary")) continue; // a closed menu's contents aren't drawn
+    if (el.tagName === "VIDEO" && !el.getAttribute("src")) continue; // an empty player, under its "no video" note
+    const cs = getComputedStyle(el);
+    if (cs.visibility === "hidden" || Number(cs.opacity) < 0.05) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 6 || r.height < 6 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
+    const drawn = (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || cs.backgroundImage !== "none" ||
+      parseFloat(cs.borderTopWidth) + parseFloat(cs.borderLeftWidth) > 0 || /^(BUTTON|INPUT|SELECT|TEXTAREA|IMG|VIDEO)$/.test(el.tagName);
+    if (!drawn) continue;
+    boxes.push({ el, r, layer: isLayer(el), cs });
+  }
+  const name = (el) => `${el.tagName.toLowerCase()}${el.id ? "#" + el.id : ""}${el.classList.length ? "." + [...el.classList].slice(0, 2).join(".") : ""}`;
+  const overlaps = [];
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (a.layer !== b.layer) continue; // a floating layer over the page is meant to be over it
+    const x = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left);
+    const y = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (x > 2 && y > 2) overlaps.push(`${name(a.el)} × ${name(b.el)} (${Math.round(x)}×${Math.round(y)})`);
+  }
+  // Tight content: a control whose padding leaves its text against the edge.
+  const tight = [];
+  for (const { el, cs, r } of boxes) {
+    if (!/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.matches(".phone-chip,.phone-pill,.toast,.tpl-row,.face-row")) continue;
+    const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight);
+    const text = (el.value || el.textContent || "").trim();
+    if (text && r.width > 40 && (pl < 6 || pr < 6) && cs.textAlign !== "center" && cs.justifyContent !== "center") tight.push(`${name(el)} pad ${pl}/${pr}`);
+    if (el.scrollWidth > el.clientWidth + 2 && cs.overflow !== "visible" && cs.textOverflow !== "ellipsis" && el.tagName !== "INPUT") tight.push(`${name(el)} text cut`);
+  }
+  return { overlaps: [...new Set(overlaps)].slice(0, 25), tight: [...new Set(tight)].slice(0, 25) };
+}"""
+
+
 def own_api_requests(groq, url):
     return [r["url"] for r in groq.requests if r["url"].startswith(url) and "/api/" in r["url"]]
 
@@ -346,6 +400,37 @@ class PhoneEdition(PhoneEditionTestCase):
                     page.locator(".phone-settings-card").nth(i).tap()
                     screens[f"settings {i}"] = page.evaluate(OFF_SCREEN)["out"]
                 self.assertEqual({k: v for k, v in screens.items() if v}, {})
+
+    def test_no_box_sits_on_another_and_a_tap_draws_no_ring(self):
+        page, _ = self.phone()
+        set_up_groq(page)
+        # A tapped text box: a quieter border, no ring outside it.
+        page.locator("#phoneSettings").tap()
+        found = {}
+        for i in range(page.locator(".phone-settings-card").count()):
+            page.locator(".phone-settings-card").nth(i).tap()
+            found[f"settings {i}"] = page.evaluate(OVERLAPS)
+        page.locator("#phoneBack").tap()
+        found["home"] = page.evaluate(OVERLAPS)
+        open_player(page)
+        page.locator("#transcript .line .word").first.tap()
+        page.locator(".bubble-save").tap()
+        page.wait_for_selector("#cardModal[open]")
+        found["add a card"] = page.evaluate(OVERLAPS)
+        page.locator("#openPreview").tap()
+        found["preview"] = page.evaluate(OVERLAPS)
+        page.locator("#modalFields input").first.tap()
+        self.assertEqual(page.evaluate("getComputedStyle(document.activeElement).outlineStyle"), "none")
+        page.locator("#previewSaveType").tap()
+        found["template editor"] = page.evaluate(OVERLAPS)
+        page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
+        page.locator("#modalSave").count()
+        page.locator("#phoneStageBack").tap()
+        page.locator('.phone-tab[data-tab="cards"]').tap()
+        found["cards"] = page.evaluate(OVERLAPS)
+        problems = {k: v for k, v in found.items() if v["overlaps"] or v["tight"]}
+        self.maxDiff = None
+        self.assertEqual(problems, {})
 
     def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)

@@ -227,6 +227,26 @@ export function setupPhoneShell(doc = globalThis.document) {
     langs.setAttribute("aria-expanded", String(open));
   }
 
+  // A menu opened near the bottom (a card's ⋯) comes up into view, clear of
+  // the bottom bar, rather than opening under it.
+  doc.addEventListener("toggle", (event) => {
+    const menu = event.target;
+    if (!menu.open || !menu.matches?.(".overflow-menu")) return;
+    const list = menu.querySelector(".overflow-list");
+    if (!list) return;
+    menu.classList.remove("phone-up");
+    list.scrollIntoView?.({ block: "nearest" });
+    // At the end of the page there's nothing left to scroll: open upwards.
+    const bar = nav.getBoundingClientRect().top;
+    if (list.getBoundingClientRect().bottom > bar - 8) menu.classList.add("phone-up");
+  }, true);
+
+  // A keyboard's Tab brings focus rings back (phone.css hides them for taps).
+  doc.addEventListener("keydown", (event) => {
+    if (event.key === "Tab") root.dataset.keys = "on";
+  });
+  doc.addEventListener("pointerdown", () => delete root.dataset.keys, true);
+
   // ── Bars.
   back.addEventListener("click", () => go("study", null, "home"));
   langs.addEventListener("click", () => setLangs(root.dataset.phoneLangs !== "open"));
