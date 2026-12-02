@@ -307,11 +307,74 @@ test("Update translates a saved video again and keeps it", async () => {
 test("what needs a computer says so; voices go to the phone's own", async () => {
   const { handle } = engine();
   // Links say how to link a computer instead (phone-remote.test.mjs).
-  for (const path of ["/api/backup", "/api/tailscale", "/api/ocr-image", "/api/health"]) {
+  // Pictures are read by Groq (the picture tests below).
+  for (const path of ["/api/backup", "/api/tailscale", "/api/health"]) {
     const res = await handle(path, post({}));
     assert.equal(res.status, 404, path);
     assert.equal((await res.json()).error, NEEDS_COMPUTER);
   }
   assert.deepEqual(await (await handle("/api/voices")).json(), { languages: [], prefer: "browser" });
   assert.deepEqual(await (await handle("/api/strokes?chars=你")).json(), {});
+});
+
+import { pickVisionModel, forgetVisionModel } from "../public/js/phone/groq.mjs";
+
+test("a model that sees is picked from the account's own list, best first", () => {
+  assert.equal(pickVisionModel(["openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]), "meta-llama/llama-4-maverick-17b-128e-instruct");
+  assert.equal(pickVisionModel(["openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct"]), "meta-llama/llama-4-scout-17b-16e-instruct");
+  assert.equal(pickVisionModel(["qwen/qwen3-vl-32b"]), "qwen/qwen3-vl-32b");
+  assert.equal(pickVisionModel(["openai/gpt-oss-120b", "whisper-large-v3-turbo"]), "");
+});
+
+test("a picture on the phone: shrunk, read by Groq's seeing model, answered as the computer's OCR is", async () => {
+  forgetVisionModel();
+  const calls = [];
+  let reply = { lines: [{ text: "9:41", chrome: true }, { text: " 我們去銀行 " }, "好", { text: "" }] };
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.endsWith("/models")) return Response.json({ data: [{ id: "openai/gpt-oss-120b" }, { id: "meta-llama/llama-4-scout-17b-16e-instruct" }] });
+    return Response.json({ choices: [{ message: { content: "Here you go:\n" + JSON.stringify(reply) } }] });
+  };
+  const shrunk = [];
+  const { handle } = engine({ groq: { fetchImpl }, shrinkImage: async (blob) => (shrunk.push(blob.size), "data:image/jpeg;base64,AAAA") });
+  const picture = new Blob(["png bytes"], { type: "image/png" });
+  const res = await handle("/api/ocr-image", post(picture, { "Content-Type": "image/png", "X-Stele-Language": "zh" }));
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), {
+    lines: [
+      { text: "9:41", chrome: true, box: null, chars: null },
+      { text: "我們去銀行", chrome: false, box: null, chars: null },
+      { text: "好", chrome: false, box: null, chars: null },
+    ],
+  });
+  assert.deepEqual(shrunk, [picture.size]);
+  const ask = JSON.parse(calls.at(-1).init.body);
+  assert.equal(ask.model, "meta-llama/llama-4-scout-17b-16e-instruct");
+  assert.equal(ask.messages[0].content[1].image_url.url, "data:image/jpeg;base64,AAAA");
+  assert.match(ask.messages[0].content[0].text, /Chinese/);
+  assert.match(calls.at(-1).init.headers.Authorization, /gsk_test1234/);
+
+  // The model list is asked once.
+  await handle("/api/ocr-image", post(picture, { "Content-Type": "image/png" }));
+  assert.equal(calls.filter((c) => c.url.endsWith("/models")).length, 1);
+
+  reply = "not lines";
+  const bad = await handle("/api/ocr-image", post(picture, { "Content-Type": "image/png" }));
+  assert.equal(bad.status, 502);
+  assert.match((await bad.json()).error, /list of lines/);
+
+  const notImage = await handle("/api/ocr-image", post(new Blob(["x"], { type: "text/plain" }), { "Content-Type": "text/plain" }));
+  assert.equal(notImage.status, 415);
+  const noKey = await engine({ settings: settingsStore({ provider: "offline" }) }).handle("/api/ocr-image", post(picture, { "Content-Type": "image/png" }));
+  assert.equal(noKey.status, 400);
+  assert.match((await noKey.json()).error, /Groq key/);
+});
+
+test("no model that sees on the account says so", async () => {
+  forgetVisionModel();
+  const fetchImpl = async (url) => (url.endsWith("/models") ? Response.json({ data: [{ id: "openai/gpt-oss-120b" }] }) : Response.json({}));
+  const { handle } = engine({ groq: { fetchImpl }, shrinkImage: async () => "data:image/jpeg;base64,AA" });
+  const res = await handle("/api/ocr-image", post(new Blob(["p"], { type: "image/png" }), { "Content-Type": "image/png" }));
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /reads pictures/);
 });

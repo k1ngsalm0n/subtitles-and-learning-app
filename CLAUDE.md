@@ -1109,7 +1109,14 @@ translation and lookups with the server's own prompts (`public/js/shared/`),
 CC-CEDICT for pinyin, word cuts and script conversion (`phone/zh.mjs`,
 bidirectional maximum matching; 99.6% of 2,070 characters from the reader's
 videos read as pypinyin does, neutral tones and 一/不 sandhi aside), and
-IndexedDB for saved videos and their files (`store.mjs`). The reader's own
+IndexedDB for saved videos and their files (`store.mjs`), and a Groq model
+that sees for `/api/ocr-image` (`readPicture` in groq.mjs: picked from the
+account's own `/models` list, Llama 4 first, since vision models retire; the
+picture shrunk to 1600 px JPEG first; lines and `chrome` flags, no boxes, so
+nothing is drawn over the picture). The ＋ in the bottom bar opens a sheet:
+a video or audio file, a link, a picture, a photo (`capture`), a copied
+picture; pictures go in through `#imageInput`, so the computer's
+`readImage` does the rest. The reader's own
 Groq key lives in localStorage (`stele.phone.llm`) and goes only to Groq.
 **Links go through the reader's computer** (`phone/remote.mjs`,
 `server/link.mjs`): yt-dlp can't run in a page, so 📱 → *Phone edition* shows

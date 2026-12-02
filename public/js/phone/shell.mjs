@@ -46,6 +46,11 @@ const ICONS = {
   pinyin: svg('<path d="M8 5.5h8"/><circle cx="11" cy="14.5" r="4.5"/><path d="M15.5 10v9"/>'),
   save: svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
   words: svg('<path d="M5 6h14M5 12h14M5 18h9"/>'),
+  film: svg('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10 9.5v5l4.5-2.5z"/>'),
+  link: svg('<path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/>'),
+  picture: svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M3.5 16.5l4.5-4a2 2 0 0 1 2.7 0l9.8 8"/>'),
+  camera: svg('<path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.5"/>'),
+  paste: svg('<rect x="6" y="5" width="12" height="15" rx="2"/><path d="M9.5 5V3.5h5V5"/><path d="M9 11h6M9 14.5h4"/>'),
 };
 
 // The flashcard turn: out to edge-on, then in from the other edge with a
@@ -96,9 +101,40 @@ export function setupPhoneShell(doc = globalThis.document) {
   nav.querySelector(".phone-tab-cards").append(badge);
   doc.body.append(nav);
 
+  // ── ＋: what to learn from. A video or audio file, a link (through the
+  // computer), a picture or screenshot from the gallery, a photo taken now,
+  // or a picture copied to the clipboard. Pictures go through the app's own
+  // image reader (#imageInput → /api/ocr-image), the way a computer's Images
+  // mode does.
+  const camera = el(doc, "input", { id: "phoneCamera", type: "file", accept: "image/*", capture: "environment", hidden: "" });
+  const sheet = el(doc, "div", { id: "phoneAdd", class: "phone-add", role: "dialog", "aria-modal": "true", "aria-label": "Add something to learn from", hidden: "" });
+  const sheetPanel = el(doc, "div", { class: "phone-add-panel" });
+  sheetPanel.append(el(doc, "span", { class: "phone-add-grip", "aria-hidden": "true" }), el(doc, "h2", {}, "Learn from…"));
+  const ADD_CHOICES = [
+    ["file", "film", "A video or audio file", "From this phone. Stele writes its subtitles."],
+    ["link", "link", "A link", "YouTube and other sites, through Stele on your computer."],
+    ["picture", "picture", "A picture or screenshot", "From your gallery. Stele reads the text in it."],
+    ["photo", "camera", "Take a photo", "A sign, a menu, a page: Stele reads it."],
+    ["paste", "paste", "Paste a copied picture", "A screenshot or image you copied."],
+  ];
+  const addButtons = {};
+  for (const [id, icon, label, note] of ADD_CHOICES) {
+    const button = el(doc, "button", { type: "button", class: "phone-add-choice", "data-add": id });
+    button.innerHTML = `<i>${ICONS[icon]}</i>`;
+    button.append(el(doc, "span", {}, el(doc, "b", {}, label), el(doc, "small", {}, note)));
+    addButtons[id] = button;
+    sheetPanel.append(button);
+  }
+  const sheetNote = el(doc, "p", { class: "phone-add-note", role: "status" });
+  sheetNote.hidden = true;
+  const sheetCancel = el(doc, "button", { type: "button", class: "phone-add-cancel" }, "Cancel");
+  sheetPanel.append(sheetNote, sheetCancel);
+  sheet.append(sheetPanel);
+  doc.body.append(sheet, camera);
+
   // ── Home: what's open now first, then every video, as big cards.
   const resume = el(doc, "button", { id: "phoneContinue", class: "phone-continue phone-reel", type: "button" });
-  const empty = el(doc, "p", { id: "phoneEmpty", class: "phone-empty" }, "Tap ＋ to add a video or audio file from this phone. Stele writes its subtitles, and you tap any word to learn it.");
+  const empty = el(doc, "p", { id: "phoneEmpty", class: "phone-empty" }, "Tap ＋ to add a video, a link or a picture. Stele writes out its words, and you tap any of them to learn it.");
   const head = $("#videoListHead");
   head?.parentNode.insertBefore(resume, head);
   head?.parentNode.insertBefore(empty, head);
@@ -139,6 +175,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   // A file just chosen has no Videos-list entry until it's transcribed.
   let chosenFile = "";
   const currentTitle = () => {
+    if ($("#imagesMode")?.getAttribute("aria-pressed") === "true" && $("#imageView")?.getAttribute("src")) return chosenFile || "Picture";
     const source = state.sources?.find((s) => s.id === state.currentSourceId);
     if (source) return source.title || source.url || "This video";
     return chosenFile || "Sample lesson";
@@ -257,10 +294,135 @@ export function setupPhoneShell(doc = globalThis.document) {
     const tab = button?.dataset.tab;
     if (!tab) return;
     bounce(button);
-    if (tab === "add") return $("#videoBrowse")?.click();
+    if (tab === "add") return openAdd();
     if (tab === "study" && currentView() === "study") return setScreen("library");
     go(tab, tab === "study" ? () => showScreen("library") : null);
   });
+
+  // ── The ＋ sheet.
+  const imagesOn = () => $("#imagesMode")?.getAttribute("aria-pressed") === "true";
+  const videoLayout = () => imagesOn() && $("#videoMode")?.click();
+  function openAdd() {
+    sheetNote.hidden = true;
+    // Paste needs the clipboard API (and a secure page); without it the
+    // choice would only ever fail.
+    addButtons.paste.hidden = !globalThis.navigator?.clipboard?.read;
+    addButtons.link.classList.toggle("phone-add-off", root.dataset.linked !== "yes");
+    sheet.hidden = false;
+    requestAnimationFrame(() => sheet.classList.add("open"));
+    addButtons.file.focus({ preventScroll: true });
+  }
+  function closeAdd() {
+    if (sheet.hidden) return false;
+    sheet.classList.remove("open");
+    sheet.hidden = true;
+    return true;
+  }
+  const say = (text) => {
+    sheetNote.textContent = text;
+    sheetNote.hidden = false;
+  };
+  // A picture from anywhere goes in through the image input, as if chosen
+  // there: the app's readImage takes it from the change.
+  function readPicture(file) {
+    const input = $("#imageInput");
+    if (!file || !input) return;
+    try {
+      const files = new DataTransfer();
+      files.items.add(file);
+      input.files = files.files;
+    } catch {
+      return;
+    }
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  sheet.addEventListener("click", async (event) => {
+    if (event.target === sheet || event.target === sheetCancel) return closeAdd();
+    const choice = event.target.closest(".phone-add-choice")?.dataset.add;
+    if (!choice) return;
+    if (choice === "file") {
+      closeAdd();
+      videoLayout();
+      return $("#videoBrowse")?.click();
+    }
+    if (choice === "link") {
+      if (root.dataset.linked !== "yes") {
+        say("Links are downloaded by Stele on your computer. On the computer, tap 📱 → Phone edition and scan the code, then come back here.");
+        const linkUp = el(doc, "button", { type: "button", class: "phone-add-go" }, "Settings → Your computer");
+        linkUp.addEventListener("click", () => {
+          closeAdd();
+          openSettingsPage("computer");
+        });
+        sheetNote.append(" ", linkUp);
+        return;
+      }
+      closeAdd();
+      videoLayout();
+      go("study", () => showScreen("library"), "home");
+      const box = $("#sourceUrl");
+      // A link already copied goes straight in.
+      const copied = await globalThis.navigator?.clipboard?.readText?.().catch(() => "");
+      if (box && !box.value && /^\s*https?:\/\//i.test(copied || "")) box.value = copied.trim();
+      box?.scrollIntoView?.({ block: "center" });
+      box?.focus();
+      return;
+    }
+    if (choice === "picture") {
+      closeAdd();
+      return $("#imageInput")?.click();
+    }
+    if (choice === "photo") {
+      closeAdd();
+      return camera.click();
+    }
+    if (choice === "paste") {
+      let picture = null;
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const type = item.types.find((t) => t.startsWith("image/"));
+          if (type) {
+            const blob = await item.getType(type);
+            picture = new File([blob], "Pasted picture", { type });
+            break;
+          }
+        }
+      } catch {
+        return say("Stele wasn't allowed to look at the clipboard. Allow it when asked, or save the picture and choose it from your gallery.");
+      }
+      if (!picture) return say("There's no picture on the clipboard. Copy one first, or choose one from your gallery.");
+      closeAdd();
+      return readPicture(picture);
+    }
+  });
+  camera.addEventListener("change", () => {
+    const file = camera.files?.[0];
+    camera.value = "";
+    if (file) readPicture(new File([file], "Photo", { type: file.type || "image/jpeg" }));
+  });
+  // Chosen from the gallery: the app reads it; the player shows it.
+  $("#imageInput")?.addEventListener("change", (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    chosenFile = file.name || "Picture";
+    setScreen("player");
+  });
+  function openSettingsPage(id) {
+    go("settings", null);
+    requestAnimationFrame(() => {
+      const items = [...doc.querySelectorAll("#settingsWheel .wheel-item")];
+      const index = items.findIndex((item) => item.getAttribute("data-id") === id);
+      if (index >= 0) turnSettings(index);
+    });
+  }
+  // Pictures and videos share the player: the layout follows what's in it.
+  function syncMedia() {
+    root.dataset.phoneMedia = imagesOn() ? "picture" : "video";
+  }
+  const imagesButton = $("#imagesMode");
+  if (imagesButton) new MutationObserver(syncMedia).observe(imagesButton, { attributes: true, attributeFilter: ["aria-pressed"] });
+  syncMedia();
+  // A video starting to load means the picture is done with.
+  video?.addEventListener("loadstart", videoLayout);
 
   // ── Player.
   stageBack.addEventListener("click", () => setScreen("library"));
@@ -409,7 +571,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     const dy = event.clientY - start.y;
     const tapped = Math.abs(dx) < 12 && Math.abs(dy) < 12 && Date.now() - start.t < 400;
     if (Math.abs(dy) > 50 && Math.abs(dy) > Math.abs(dx)) key(dy < 0 ? "ArrowRight" : "ArrowLeft");
-    else if (tapped && start.target.closest(".media-pane")) key(" ");
+    else if (tapped && start.target.closest(".media-pane") && root.dataset.phoneMedia !== "picture") key(" ");
     start = null;
   });
 
@@ -558,7 +720,11 @@ export function setupPhoneShell(doc = globalThis.document) {
       paint(row, sources.find((s) => s.id === row.dataset.id));
     }
     const current = sources.find((s) => s.id === state.currentSourceId && s.status === "ready");
-    if (current) paint(resume, current);
+    const picture = imagesOn() && $("#imageView")?.getAttribute("src");
+    if (picture) {
+      resume.style.setProperty("--thumb", `url("${picture}")`);
+      resume.classList.add("has-thumb");
+    } else if (current) paint(resume, current);
     else {
       resume.classList.remove("has-thumb");
       resume.style.removeProperty("--thumb");
@@ -587,6 +753,7 @@ export function setupPhoneShell(doc = globalThis.document) {
 
   // The Android back button (android.js) comes here once nothing is open.
   globalThis.stelePhoneBack = () => {
+    if (closeAdd()) return true;
     if (root.dataset.phoneLangs === "open") return setLangs(false), true;
     if (currentView() === "study" && root.dataset.phoneScreen === "player") return setScreen("library"), true;
     if (currentView() !== "study") return go("study", null, "home"), true;

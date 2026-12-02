@@ -213,7 +213,17 @@ class FakeGroq:
         if request.url.endswith("/audio/transcriptions"):
             route.fulfill(headers=self._cors(), json=self.heard)
             return
+        if request.url.endswith("/models"):
+            ids = ["openai/gpt-oss-120b", "whisper-large-v3-turbo", "meta-llama/llama-4-scout-17b-16e-instruct"]
+            route.fulfill(headers=self._cors(), json={"data": [{"id": i} for i in ids]})
+            return
         body = json.loads(request.post_data or "{}")
+        content = body["messages"][0]["content"]
+        if isinstance(content, list):  # a picture to read
+            self.pictures = getattr(self, "pictures", []) + [{"model": body["model"], "image": content[1]["image_url"]["url"][:30]}]
+            lines = {"lines": [{"text": "9:41", "chrome": True}, {"text": "我们今天去银行", "chrome": False}, {"text": "头发很长", "chrome": False}]}
+            route.fulfill(headers=self._cors(), json={"choices": [{"message": {"content": json.dumps(lines, ensure_ascii=False)}}]})
+            return
         if body.get("max_tokens") == 5:
             route.fulfill(headers=self._cors(), json={"choices": [{"message": {"content": "OK"}}]})
             return
