@@ -72,9 +72,13 @@ export function createEngine({
   decode,
   objectUrl = (blob) => URL.createObjectURL(blob),
   now = () => Date.now(),
+  // Stroke order, in the pieces scripts/build-phone.mjs cut it into.
+  loadStrokeShard = (n) =>
+    fetch(new URL(`../../data/strokes/${n}.json`, import.meta.url)).then((r) => (r.ok ? r.json() : {})),
 } = {}) {
   const groq = { fetchImpl, ...(sleep ? { sleep } : {}) };
   let dictionary = null;
+  const strokeShards = new Map();
   const dict = () =>
     (dictionary ??= Promise.resolve()
       .then(loadDictionaryText)
@@ -415,7 +419,21 @@ export function createEngine({
 
     // The phone's own voices are good: the browser speaks.
     if (p === "/api/voices") return json({ languages: [], prefer: "browser" });
-    if (p === "/api/strokes") return json({});
+    // server/strokes.mjs's answer: { 你: { strokes, medians } }, unknown
+    // characters absent, never an error.
+    if (p === "/api/strokes") {
+      const chars = [...new Set([...(url.searchParams.get("chars") || "")].filter((ch) => /\p{Script=Han}/u.test(ch)))].slice(0, 50);
+      const out = {};
+      await Promise.all(
+        chars.map(async (ch) => {
+          const n = ch.codePointAt(0) % 256;
+          strokeShards.has(n) || strokeShards.set(n, Promise.resolve().then(() => loadStrokeShard(n)).catch(() => ({})));
+          const data = (await strokeShards.get(n))?.[ch];
+          if (data) out[ch] = data;
+        }),
+      );
+      return json(out);
+    }
     if (p === "/api/prepare" && method === "GET") return json({ jobs: {} });
 
     return json({ error: NEEDS_COMPUTER }, 404);

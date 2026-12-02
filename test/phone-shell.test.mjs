@@ -43,3 +43,25 @@ test("YouTube ids from every kind of link", () => {
   }
   assert.equal(youtubeId("https://vimeo.com/123"), "");
 });
+
+import { strokeShards } from "../scripts/build-phone.mjs";
+import { createEngine } from "../public/js/phone/engine.mjs";
+import { memoryStore } from "../public/js/phone/store.mjs";
+
+test("stroke order on the phone: cut into pieces by code point, answered as the server does", async () => {
+  const line = (ch, n) => JSON.stringify({ character: ch, strokes: Array(n).fill("M 0 0 Z"), medians: Array(n).fill([[0, 0]]) });
+  const shards = strokeShards([line("今", 4), line("天", 4), "not json", ""].join("\n"));
+  assert.deepEqual([...shards.keys()].sort((a, b) => a - b), ["今".codePointAt(0) % 256, "天".codePointAt(0) % 256].sort((a, b) => a - b));
+  const asked = [];
+  const engine = createEngine({
+    store: memoryStore(),
+    settings: { get: () => null, set() {} },
+    loadStrokeShard: async (n) => (asked.push(n), shards.get(n) || {}),
+  });
+  const got = await (await engine("/api/strokes?chars=" + encodeURIComponent("今天今a好"))).json();
+  assert.deepEqual(Object.keys(got).sort(), ["今", "天"].sort());
+  assert.equal(got["今"].strokes.length, 4);
+  assert.ok(Array.isArray(got["天"].medians));
+  await engine("/api/strokes?chars=" + encodeURIComponent("今"));
+  assert.equal(asked.filter((n) => n === "今".codePointAt(0) % 256).length, 1, "a piece is fetched once");
+});

@@ -124,24 +124,48 @@ public class MainActivity extends Activity {
         web.saveState(out);
     }
 
-    /** Android 15 draws every app under the status and navigation bars; pad the page clear of them. */
+    /**
+     * The page runs edge to edge, under the status and navigation bars, and is
+     * told how tall they are (--android-inset-* on <html>, in CSS pixels;
+     * phone.css keeps its bars clear of them). Padding the page clear of the
+     * bars instead left two flat strips that never matched the page — a gap at
+     * the top and one at the bottom. Only the keyboard still pads: it covers
+     * the page, it doesn't sit beside it. Before Android 11 the old padding stays.
+     */
+    String insetsCss = "";
+
     void keepClearOfSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+            getWindow().setNavigationBarColor(Color.TRANSPARENT);
+            if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
+        }
         root.setOnApplyWindowInsetsListener((v, insets) -> {
-            int l, t, r, b;
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets i = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                l = i.left; t = i.top; r = i.right; b = i.bottom;
+                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                android.graphics.Insets ime = insets.getInsets(WindowInsets.Type.ime());
+                v.setPadding(0, 0, 0, ime.bottom);
+                float d = getResources().getDisplayMetrics().density;
+                insetsCss = String.format(Locale.ROOT,
+                    "var s=document.documentElement.style;s.setProperty('--android-inset-top','%.1fpx');s.setProperty('--android-inset-right','%.1fpx');s.setProperty('--android-inset-bottom','%.1fpx');s.setProperty('--android-inset-left','%.1fpx');",
+                    bars.top / d, bars.right / d, ime.bottom > 0 ? 0f : bars.bottom / d, bars.left / d);
+                web.evaluateJavascript(insetsCss, null);
             } else {
-                l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
-                r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
             }
-            v.setPadding(l, t, r, b);
             return insets;
         });
     }
 
     /** The page's own files, from assets/www. */
     class Client extends WebViewClient {
+        @Override
+        public void onPageFinished(WebView view, String url) {
+            if (!insetsCss.isEmpty()) view.evaluateJavascript(insetsCss, null);
+        }
+
         @Override
         public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
             Uri url = req.getUrl();
@@ -275,8 +299,10 @@ public class MainActivity extends Activity {
                     int c = Color.parseColor(css);
                     root.setBackgroundColor(c);
                     Window w = getWindow();
-                    w.setStatusBarColor(c);
-                    w.setNavigationBarColor(c);
+                    if (Build.VERSION.SDK_INT < 30) {
+                        w.setStatusBarColor(c);
+                        w.setNavigationBarColor(c);
+                    }
                     boolean light = (Color.red(c) * 299 + Color.green(c) * 587 + Color.blue(c) * 114) / 1000 > 140;
                     int flags = w.getDecorView().getSystemUiVisibility();
                     flags = light ? flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
@@ -284,6 +310,11 @@ public class MainActivity extends Activity {
                         flags = light ? flags | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR : flags & ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
                     }
                     w.getDecorView().setSystemUiVisibility(flags);
+                    if (Build.VERSION.SDK_INT >= 30 && w.getInsetsController() != null) {
+                        int both = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                            | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                        w.getInsetsController().setSystemBarsAppearance(light ? both : 0, both);
+                    }
                 } catch (IllegalArgumentException ignored) {
                     // Not a colour Android reads; keep the last one.
                 }

@@ -4,7 +4,8 @@
 //
 // The dictionary is always the full CC-CEDICT: data/cedict.u8 when `npm run
 // sync` has fetched it, else it is downloaded first (fullDictionary in
-// build-phone). --dict names another copy, e.g. another checkout's.
+// build-phone). --dict names another copy, e.g. another checkout's. Stroke
+// order (data/graphics.txt) is downloaded the same way when missing.
 //
 // The app is the phone edition (scripts/build-phone.mjs) inside a WebView
 // (android/src/app/stele/MainActivity.java), so there is nothing to keep in
@@ -37,7 +38,7 @@ import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile, chmod } from "node:f
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildPhone, fullDictionary } from "./build-phone.mjs";
+import { buildPhone, fullDictionary, fullStrokes } from "./build-phone.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ANDROID = path.join(ROOT, "android");
@@ -160,7 +161,7 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
   try {
     // 1. The page: the phone edition, plus android.js.
     const www = path.join(work, "assets", "www");
-    await buildPhone({ out: www, dict: dict || fullDictionary() });
+    await buildPhone({ out: www, dict: dict || fullDictionary(), strokes: await fullStrokes() });
     await rm(path.join(www, ".nojekyll"), { force: true });
     const indexPath = path.join(www, "index.html");
     await writeFile(indexPath, addAndroidScript(await readFile(indexPath, "utf8")));
