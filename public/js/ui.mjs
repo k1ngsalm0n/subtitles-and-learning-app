@@ -658,9 +658,15 @@ export function scrollActiveLineIntoView(els, { force = false } = {}) {
   // controls menu is not to move anything while it could be open. `force` is
   // for the one case that outranks it — playback starting, where going back to
   // the audio is the whole point.
-  if (!force && Date.now() - _playerClickedAt < PLAYER_QUIET_MS) return;
-
+  //
+  // Only while the browser's own controls are showing, though: the phone
+  // edition turns them off (a tap on the picture plays and pauses there), and
+  // with the window still applied, every tap on the picture stopped the
+  // transcript following for eight seconds — on lines a few seconds long the
+  // highlight walked off the bottom.
   const e = els || _els;
+  if (!force && e.video?.controls !== false && Date.now() - _playerClickedAt < PLAYER_QUIET_MS) return;
+
   const lineEl = e.transcript.querySelector(".line.active");
   if (!lineEl) return;
 

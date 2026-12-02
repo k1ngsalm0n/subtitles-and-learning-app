@@ -15,6 +15,8 @@ import {
   deckRows,
   templatesForWord,
   CARD_FIELDS,
+  FIELD_KEYS as CARD_FIELD_KEYS,
+  ANSWER_FIELDS,
 } from "./carddata.mjs";
 import { addCard, updateCard, addDeck, renameDeck } from "./flashcards.mjs";
 import { renderCardFace, cardShowsStrokes } from "./cardface.mjs";
@@ -103,6 +105,50 @@ export function setupCardModal(els) {
     renderPreview();
   });
 
+  // Which fields this card shows, front and back: a row per field with a
+  // Front and a Back switch. Cards keep their own copies of the lists, so this
+  // changes this card only; "Save as a card type" keeps it for others.
+  els.previewFaces?.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-face]");
+    if (!chip || !_draft) return;
+    const key = chip.dataset.key;
+    const face = chip.dataset.face;
+    const list = face === "front" ? "frontFields" : "backFields";
+    const other = face === "front" ? "backFields" : "frontFields";
+    const on = !_draft[list].includes(key);
+    let note = "";
+    if (!on && _draft[list].length === 1) {
+      note = `The ${face} needs at least one field.`;
+    } else if (on) {
+      _draft[list] = CARD_FIELD_KEYS.filter((k) => k === key || _draft[list].includes(k));
+      // An answer on the front gives the card away (carddata's ANSWER_FIELDS).
+      if (ANSWER_FIELDS.has(key) && _draft[other].includes(key)) {
+        _draft[other] = _draft[other].filter((k) => k !== key);
+        note = `${getField(key)?.label || key} is an answer, so it can't be on both sides: moved to the ${face}.`;
+        if (!_draft[other].length) {
+          _draft[other] = [face === "front" ? "word" : "context"];
+        }
+      }
+    } else {
+      _draft[list] = _draft[list].filter((k) => k !== key);
+    }
+    if (face === "back" || on) _showingBack = face === "back";
+    els.previewFacesNote.textContent = note;
+    renderFaceChips();
+    renderPreview();
+    renderTemplatePicker();
+  });
+
+  els.previewSaveType?.addEventListener("click", () => {
+    if (!_draft) return;
+    openTemplateEditor(null, (template) => {
+      if (template) applyTemplate(template.id);
+      renderTemplatePicker();
+      renderFaceChips();
+      renderPreview();
+    }, { frontFields: _draft.frontFields, backFields: _draft.backFields, showStrokes: _draft.showStrokes });
+  });
+
   els.previewFlip.addEventListener("click", () => {
     _showingBack = !_showingBack;
     renderPreview();
@@ -180,6 +226,8 @@ export function setupCardModal(els) {
   // add-card modal compact; open it and (re)render the current draft.
   els.openPreview.addEventListener("click", () => {
     _showingBack = false;
+    if (els.previewFacesNote) els.previewFacesNote.textContent = "";
+    renderFaceChips();
     renderPreview();
     els.previewDialog.showModal();
     els.modalFields.querySelector("input")?.focus();
@@ -337,16 +385,29 @@ function applyTemplate(templateId) {
 }
 
 
-// A one-line "Front: … · Back: …" summary of a template's faces, shown under
-// the dropdown so the user sees what the card will look like without opening
-// the preview.
-function describeTemplate(template) {
+// "Front: …" and "Back: …" on lines of their own (the element keeps line
+// breaks), shown under the dropdown so the user sees what the card will look
+// like without opening the preview. Run together on one line, where the back
+// began was hard to find.
+export function describeFaces(template) {
   const labels = (keys) =>
     keys
       .map((key) => getField(key)?.label || key)
       .join(", ") || "—";
-  const strokes = template.showStrokes ? " · stroke order on the back" : "";
-  return `Front: ${labels(template.frontFields)} · Back: ${labels(template.backFields)}${strokes}`;
+  const strokes = template.showStrokes ? "\nStroke order on the back" : "";
+  return `Front: ${labels(template.frontFields)}\nBack: ${labels(template.backFields)}${strokes}`;
+}
+
+// The card's own faces differ from its type's once changed in Preview & edit.
+function draftChanged(template) {
+  const same = (a, b) => a.length === b.length && a.every((key, i) => key === b[i]);
+  return Boolean(_draft && template) && !(same(_draft.frontFields, template.frontFields) && same(_draft.backFields, template.backFields));
+}
+
+function describeDraft(template) {
+  if (!template) return "";
+  if (!draftChanged(template)) return describeFaces(template);
+  return `${describeFaces({ ..._draft, showStrokes: _draft.showStrokes })}\nChanged for this card`;
 }
 
 function renderTemplatePicker() {
@@ -391,7 +452,7 @@ function renderTemplatePicker() {
        <button type="button" class="template-option create" data-create="1">+ Create template…</button>
      </div>`;
 
-  els.templateDesc.textContent = current ? describeTemplate(current) : "";
+  els.templateDesc.textContent = describeDraft(current);
 }
 
 function openTemplateMenu(open) {
@@ -487,6 +548,18 @@ function renderDeckList() {
     const end = input.value.length;
     input.setSelectionRange(end, end);
   }
+}
+
+function renderFaceChips() {
+  const box = _els.previewFaces;
+  if (!box || !_draft) return;
+  box.innerHTML = CARD_FIELDS.map((field) => {
+    const chip = (face, label) => {
+      const on = (face === "front" ? _draft.frontFields : _draft.backFields).includes(field.key);
+      return `<button type="button" class="face-chip${on ? " on" : ""}" data-key="${field.key}" data-face="${face}" aria-pressed="${on}">${label}</button>`;
+    };
+    return `<div class="face-row"><span>${escapeHtml(field.label)}</span>${chip("front", "Front")}${chip("back", "Back")}</div>`;
+  }).join("");
 }
 
 function renderPreview() {

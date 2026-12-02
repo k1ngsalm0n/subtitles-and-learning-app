@@ -105,7 +105,7 @@ export function setupPhoneShell(doc = globalThis.document) {
 
   // ── The player: a bar over the top, buttons down the side, progress along the bottom.
   const stage = el(doc, "div", { class: "phone-stage" });
-  const stageBack = el(doc, "button", { id: "phoneStageBack", class: "phone-pill", type: "button", "aria-label": "Back to your videos" });
+  const stageBack = el(doc, "button", { id: "phoneStageBack", class: "phone-pill phone-home-pill", type: "button", "aria-label": "Home: your videos" });
   const subsToggle = el(doc, "button", { id: "phoneSubs", class: "phone-pill", type: "button", "aria-pressed": "true", title: "Show the translation" }, "中 / EN");
   // 简 / 繁: the transcript's own script switch (#zhScriptToggle, in the
   // toolbar a phone doesn't show), pressed from here.
@@ -156,7 +156,8 @@ export function setupPhoneShell(doc = globalThis.document) {
     const dueNow = Number($("#reviewDue")?.textContent) || 0;
     titleSub.textContent =
       view === "cards" ? (dueNow ? `${dueNow} to review` : "All caught up") : view === "settings" ? "" : ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Learn from any video";
-    stageBack.textContent = `‹  ${currentTitle()}`;
+    stageBack.innerHTML = `${ICONS.home}<span></span>`;
+    stageBack.querySelector("span").textContent = currentTitle();
     const lines = state.subtitles?.length || 0;
     resume.innerHTML = "";
     resume.append(
@@ -197,7 +198,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     moving.ready.catch(() => {});
     moving.finished.catch(() => {});
   }
-  function go(view, change) {
+  function go(view, change, motion) {
     const from = currentView();
     const run = () => {
       change?.();
@@ -205,11 +206,11 @@ export function setupPhoneShell(doc = globalThis.document) {
       render();
     };
     if (from === view) return run();
-    animate((ORDER[view] ?? 0) > (ORDER[from] ?? 0) ? "forward" : "back", run);
+    animate(motion || ((ORDER[view] ?? 0) > (ORDER[from] ?? 0) ? "forward" : "back"), run);
   }
   function setScreen(screen) {
     if (root.dataset.phoneScreen === screen) return render();
-    animate(screen === "player" ? "forward" : "back", () => showScreen(screen));
+    animate(screen === "player" ? "forward" : "home", () => showScreen(screen));
   }
 
   function showScreen(screen) {
@@ -227,7 +228,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   }
 
   // ── Bars.
-  back.addEventListener("click", () => go("study"));
+  back.addEventListener("click", () => go("study", null, "home"));
   langs.addEventListener("click", () => setLangs(root.dataset.phoneLangs !== "open"));
   gear.addEventListener("click", () => go("settings"));
   resume.addEventListener("click", () => setScreen("player"));
@@ -250,7 +251,14 @@ export function setupPhoneShell(doc = globalThis.document) {
   });
   side.addEventListener("click", (event) => {
     const action = event.target.closest(".phone-side-button")?.dataset.side;
-    if (action === "replay") key("r");
+    // Once from the start of the line. The computer's R loops the line until
+    // pressed again, which on a phone, with no sign it was on, read as the
+    // transcript getting stuck.
+    if (action === "replay" && video) {
+      const line = state.subtitles?.[state.activeIndex];
+      if (line && Number.isFinite(line.start)) video.currentTime = line.start;
+      video.play()?.catch?.(() => {});
+    }
     if (action === "save") $("#saveLine")?.click();
     if (action === "words") $("#newWordCount")?.click();
     if ((action === "slow" || action === "fast") && video) {
@@ -326,6 +334,11 @@ export function setupPhoneShell(doc = globalThis.document) {
   transcriptBox?.addEventListener("scroll", () => aiming && markAim(), { passive: true });
   // A line or word tapped is a place chosen: no aim to keep.
   transcriptBox?.addEventListener("click", () => {
+    aiming = false;
+    markAim();
+  });
+  // However playback starts, the mark has done its job.
+  video?.addEventListener("play", () => {
     aiming = false;
     markAim();
   });
@@ -556,7 +569,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   globalThis.stelePhoneBack = () => {
     if (root.dataset.phoneLangs === "open") return setLangs(false), true;
     if (currentView() === "study" && root.dataset.phoneScreen === "player") return setScreen("library"), true;
-    if (currentView() !== "study") return go("study"), true;
+    if (currentView() !== "study") return go("study", null, "home"), true;
     return false;
   };
   return { setScreen, render };

@@ -22,6 +22,11 @@
   --topbar-h: 56px;
   --nav-h: 64px;
   --dock-room: calc(var(--nav-h) + 28px);
+  /* The status and navigation bars: the browser's safe area, or the
+     Android app's (MainActivity runs the page under its bars and sets
+     --android-inset-*), whichever is larger. */
+  --inset-top: max(env(safe-area-inset-top, 0px), var(--android-inset-top, 0px));
+  --inset-bottom: max(env(safe-area-inset-bottom, 0px), var(--android-inset-bottom, 0px));
   --sans: "Google Sans Text", "Google Sans", Roboto, system-ui, "Noto Sans", "Noto Sans CJK TC", "Noto Sans CJK SC", "PingFang TC", sans-serif;
   /* The computer's reading type (index.html, Lantern): a serif for titles
      and a Song/Ming face for Chinese — the faces Android itself carries
@@ -55,7 +60,7 @@
 :root[data-edition="phone"], :root[data-edition="phone"] body { overflow-x: clip; max-width: 100vw; }
 :root[data-edition="phone"] :is(main, .workspace, .learning-pane, .video-list, .video-row, .url-row) { min-width: 0; max-width: 100%; }
 :root[data-edition="phone"] body {
-  padding-bottom: calc(var(--dock-room) + env(safe-area-inset-bottom));
+  padding-bottom: calc(var(--dock-room) + var(--inset-bottom));
 }
 :root[data-edition="phone"] :is(.player-shell, .brand-mark) { box-shadow: none; }
 :root[data-edition="phone"] .line.active .original { text-shadow: none; }
@@ -77,8 +82,8 @@
 
 /* ── Top bar: [‹] Stele … languages · ⚙ ──────────────────────────────────── */
 :root[data-edition="phone"] .topbar {
-  height: calc(var(--topbar-h) + env(safe-area-inset-top));
-  padding: env(safe-area-inset-top) 12px 0 16px;
+  height: calc(var(--topbar-h) + var(--inset-top));
+  padding: var(--inset-top) 12px 0 16px;
   gap: 8px;
   background:
     radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
@@ -99,7 +104,7 @@
   box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .phone-mark svg { width: 70%; height: 70%; fill: #fff; }
-:root[data-phone-view="settings"] .phone-mark { display: none; }
+:root:is([data-phone-view="settings"], [data-phone-view="cards"]) .phone-mark { display: none; }
 .phone-heading-text { min-width: 0; display: flex; flex-direction: column; }
 .phone-title {
   min-width: 0;
@@ -126,7 +131,7 @@
   font-size: 30px;
   background: none;
 }
-:root[data-phone-view="settings"] .phone-back { display: grid; place-items: center; }
+:root:is([data-phone-view="settings"], [data-phone-view="cards"]) .phone-back { display: grid; place-items: center; }
 :root[data-edition="phone"] .phone-chip {
   flex: 0 1 auto;
   min-width: 0;
@@ -164,12 +169,33 @@
   stroke-linejoin: round;
 }
 
+/* Windows (add a card, Preview & edit, templates): clear of the bars, their
+   buttons kept in view at the bottom while the rest scrolls, the main one in
+   the accent. */
+:root[data-edition="phone"] dialog {
+  max-height: calc(100dvh - var(--inset-top) - var(--inset-bottom) - 16px);
+  overscroll-behavior: contain;
+}
+:root[data-edition="phone"] :is(#modalSave, #tplSave, #previewDone) { background: var(--accent); color: var(--on-accent); font-weight: 700; }
+:root[data-edition="phone"] :is(#modalSave, #tplSave, #previewDone):disabled { opacity: 0.45; }
+:root[data-edition="phone"] .face-chip { border: 1px solid var(--border); background: none; color: var(--muted); }
+:root[data-edition="phone"] .face-chip.on,
+:root[data-edition="phone"] .word-form .tpl-chip:has(input:checked) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 700; }
+:root[data-edition="phone"] dialog menu .tpl-error { flex-basis: 100%; margin: 0; text-align: right; }
+:root[data-edition="phone"] :is(.face-chip, .tpl-chip) { min-height: 34px; }
+/* Deck rows in the card window: the row is the choice, outlined when picked.
+   The phone's "selected button" fill used to paint the button inside it as
+   an orange pill, with the row's › stranded in a box beside it. */
+:root[data-edition="phone"] .deck-row { border: 1px solid transparent; border-radius: 16px; overflow: hidden; }
+:root[data-edition="phone"] .deck-row.active { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+:root[data-edition="phone"] .deck-row .deck-item,
+:root[data-edition="phone"] .deck-row .deck-item.active { height: 48px; border: 0; border-radius: 0; background: none; color: var(--text); }
+:root[data-edition="phone"] .deck-row .deck-rename { background: none; border-radius: 0; }
+:root[data-edition="phone"] .deck-create { height: 48px; border-radius: 16px; background: none; border: 1px dashed var(--border); margin-top: 6px; }
+
 /* Menus (a card's Edit / Move / Delete) open over the dock, not under it. */
 :root[data-edition="phone"] .overflow-list { z-index: 70; }
 
-/* Stroke order comes from a 30 MB file on the computer (strokes.mjs), so a
-   phone has none: the button only said "run npm run sync". */
-:root[data-edition="phone"] .card-practice { display: none !important; }
 
 /* Android paints a flat blue box on whatever is tapped, and sometimes leaves
    it there; the phone's own controls show a tap themselves. */
@@ -182,7 +208,7 @@
   position: fixed;
   left: 14px;
   right: 14px;
-  bottom: calc(12px + env(safe-area-inset-bottom));
+  bottom: calc(12px + var(--inset-bottom));
   z-index: 50;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -428,7 +454,7 @@
 :root[data-phone-screen="player"] #video {
   width: 100%;
   height: var(--picture-h);
-  margin-top: calc(52px + env(safe-area-inset-top));
+  margin-top: calc(52px + var(--inset-top));
   object-fit: contain;
   object-position: 50% 50%;
 }
@@ -436,7 +462,7 @@
    transcript below it, scrolling. */
 :root[data-phone-screen="player"] {
   --picture-h: min(56.25vw, 34dvh);
-  --transcript-top: calc(52px + env(safe-area-inset-top) + var(--picture-h) + 8px);
+  --transcript-top: calc(52px + var(--inset-top) + var(--picture-h) + 8px);
   --side-room: 56px;
 }
 :root[data-phone-screen="player"] .empty-player {
@@ -459,7 +485,7 @@
 .phone-script[data-showing="trad"] span[lang="zh-Hant"] { background: var(--accent); color: var(--on-accent); opacity: 1; }
 .phone-stage-top {
   position: absolute;
-  top: calc(10px + env(safe-area-inset-top));
+  top: calc(10px + var(--inset-top));
   left: 12px;
   right: 12px;
   display: flex;
@@ -482,13 +508,17 @@
   font-weight: 600;
 }
 :root[data-phone-translation="off"] #phoneSubs { opacity: 0.55; }
+/* Home, in the player: a house and the video's name. */
+:root[data-edition="phone"] .phone-home-pill { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; }
+.phone-home-pill svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.phone-home-pill span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Down the right of the screen, over the picture and the transcript's edge;
    sized to the screen's height so all six fit on a short phone. */
 .phone-side {
   --side-i: clamp(36px, 5.2dvh, 46px);
   position: absolute;
   right: 8px;
-  top: calc(52px + env(safe-area-inset-top));
+  top: calc(52px + var(--inset-top));
   display: flex;
   flex-direction: column;
   gap: clamp(4px, 1dvh, 10px);
@@ -525,7 +555,7 @@
   position: absolute;
   left: 16px;
   right: 16px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
+  bottom: calc(10px + var(--inset-bottom));
   height: 20px;
   display: flex;
   align-items: center;
@@ -543,7 +573,7 @@
 .phone-progress b { position: relative; display: block; width: 0; height: 3px; border-radius: 9px; background: var(--accent); }
 .phone-play-hint {
   position: absolute;
-  top: calc(52px + env(safe-area-inset-top) + var(--picture-h) / 2);
+  top: calc(52px + var(--inset-top) + var(--picture-h) / 2);
   left: 50%;
   display: grid;
   place-items: center;
@@ -566,7 +596,7 @@
   top: var(--transcript-top);
   left: 0;
   right: var(--side-room, 0px);
-  bottom: calc(34px + env(safe-area-inset-bottom));
+  bottom: calc(34px + var(--inset-bottom));
   z-index: 35;
   height: auto;
   min-height: 0;
@@ -657,7 +687,7 @@
   left: 10px;
   right: 10px;
   top: auto;
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  bottom: calc(14px + var(--inset-bottom));
   width: auto;
   max-height: 72dvh;
   transform: none;
@@ -699,7 +729,7 @@
   width: auto;
   transform: none;
   max-height: 80dvh;
-  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  padding-bottom: calc(18px + var(--inset-bottom));
   animation: sheet-up 0.2s ease-out;
   bottom: 0;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -750,7 +780,7 @@
 :root[data-edition="phone"] .deck-nav-item.active { background: var(--surface); color: var(--text); }
 
 /* ── Toasts above the bottom bar. ────────────────────────────────────────── */
-:root[data-edition="phone"] .toast-container { bottom: calc(var(--dock-room) + 12px + env(safe-area-inset-bottom)) !important; left: 12px; right: 12px; transform: none; display: flex; flex-direction: column; align-items: center; }
+:root[data-edition="phone"] .toast-container { bottom: calc(var(--dock-room) + 12px + var(--inset-bottom)) !important; left: 12px; right: 12px; transform: none; display: flex; flex-direction: column; align-items: center; }
 /* A note slides away sideways (shell.mjs). */
 :root[data-edition="phone"] .toast {
   position: relative;
@@ -780,7 +810,7 @@
 }
 /* In the player the bottom is the subtitle and its prompts ("Transcribe it"),
    so notes come in at the top, under the back button. */
-:root[data-phone-screen="player"][data-phone-view="study"] .toast-container { top: calc(56px + env(safe-area-inset-top)) !important; bottom: auto !important; right: calc(var(--side-room) + 8px); }
+:root[data-phone-screen="player"][data-phone-view="study"] .toast-container { top: calc(56px + var(--inset-top)) !important; bottom: auto !important; right: calc(var(--side-room) + 8px); }
 
 /* ── Moving between screens: the page turns over like a flashcard
    (shell.mjs sets data-phone-motion), top bar and all; the dock stays put. ─────────────────── */
@@ -793,6 +823,12 @@
 }
 :root[data-phone-motion="back"]::view-transition-old(root) { animation-name: phone-flip-out-right; }
 :root[data-phone-motion="back"]::view-transition-new(root) { animation-name: phone-flip-in-left; }
+:root[data-phone-motion="home"]::view-transition-old(root) { animation: 0.2s ease-in both phone-recede; }
+:root[data-phone-motion="home"]::view-transition-new(root) { animation: 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) 0.08s both phone-arrive; }
+/* Going back (Back, the back swipe, Home) settles in place instead of
+   turning: a turn swings the page's edges out past the screen's. */
+@keyframes phone-recede { to { opacity: 0; transform: scale(0.94); } }
+@keyframes phone-arrive { from { opacity: 0; transform: scale(1.04); } }
 @keyframes phone-flip-out-left { to { transform: perspective(900px) rotateY(-90deg) scale(0.88); filter: brightness(0.6); } }
 @keyframes phone-flip-out-right { to { transform: perspective(900px) rotateY(90deg) scale(0.88); filter: brightness(0.6); } }
 @keyframes phone-flip-in-right {

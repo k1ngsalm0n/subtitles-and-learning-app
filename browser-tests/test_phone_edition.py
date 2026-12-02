@@ -234,6 +234,62 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertIn("data:image/jpeg", page.evaluate("getComputedStyle(document.querySelector('#videoList .video-row.has-thumb')).backgroundImage"))
         self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 390)
 
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_replay_plays_the_line_once_and_the_transcript_keeps_following(self):
+        page, groq = self.phone()
+        set_up_groq(page)
+        page.set_input_files("#videoInput", CLIP)
+        page.locator("#transcribeFile").tap()
+        page.wait_for_function("document.querySelectorAll('#transcript .line').length >= 2", timeout=20000)
+        page.evaluate("document.querySelector('#video').muted = true")
+        # A tap on the picture plays; the transcript follows the next line to
+        # the top straight away (it used to wait eight seconds after a tap).
+        video = page.locator("#video").bounding_box()
+        page.mouse.click(video["x"] + 60, video["y"] + video["height"] / 2)
+        page.wait_for_function("document.querySelector('#transcript .line.active')?.dataset.index === '1'", timeout=10000)
+        page.wait_for_timeout(700)
+        gap = page.evaluate("""() => {
+            const box = document.querySelector('#transcript').getBoundingClientRect();
+            return document.querySelector('#transcript .line.active').getBoundingClientRect().top - box.top;
+        }""")
+        self.assertLess(abs(gap), 30)
+        # Replay: once, from the line's start, not the computer's loop.
+        page.evaluate("document.querySelector('#video').pause()")
+        page.locator('[data-side="replay"]').tap()
+        self.assertFalse(page.evaluate("document.querySelector('#video').paused"))
+        self.assertNotEqual(page.evaluate("document.querySelector('#loopLine')?.getAttribute('aria-pressed')"), "true")
+        page.evaluate("document.querySelector('#video').pause()")
+
+    @unittest.skipUnless(FULL_DICT.exists(), "data/cedict.u8 not downloaded (node scripts/fetch-cedict.mjs)")
+    def test_a_card_chooses_its_own_faces_and_keeps_them_as_a_card_type(self):
+        page, _ = self.phone()
+        set_up_groq(page)
+        open_player(page)
+        page.locator("#transcript .line .word").first.tap()
+        page.locator(".bubble-save").tap()
+        page.wait_for_selector("#cardModal[open]")
+        # Front and Back on lines of their own.
+        self.assertRegex(page.inner_text("#templateDesc"), r"^Front: .+\nBack: .+")
+        page.locator("#openPreview").tap()
+        page.wait_for_selector("#previewDialog[open]")
+        page.locator('.face-chip[data-key="pinyin"][data-face="front"]').tap()
+        self.assertEqual(page.get_attribute('.face-chip[data-key="pinyin"][data-face="front"]', "aria-pressed"), "true")
+        self.assertEqual(page.get_attribute('.face-chip[data-key="pinyin"][data-face="back"]', "aria-pressed"), "false")
+        self.assertIn("can't be on both sides", page.inner_text("#previewFacesNote"))
+        # Kept as a card type: Save says why it's grey until there's a name.
+        page.locator("#previewSaveType").tap()
+        page.wait_for_selector("#templateDialog[open]")
+        self.assertTrue(page.locator("#tplSave").is_disabled())
+        self.assertIn("name", page.inner_text("#tplError"))
+        self.assertTrue(page.locator("#tplError").is_visible())
+        page.fill("#tplName", "Pinyin first")
+        page.locator("#tplSave").tap()
+        page.wait_for_selector("#templateDialog", state="hidden")
+        self.assertEqual(page.inner_text("#templateTriggerName"), "Pinyin first")
+        page.locator("#previewDone").tap()
+        page.locator("#modalSave").tap()
+        page.wait_for_selector("#cardModal", state="hidden")
+
     def test_switching_screens_turns_the_page_over_like_a_card(self):
         page, _ = self.phone(motion=True)
         page.keyboard.press("Escape")
