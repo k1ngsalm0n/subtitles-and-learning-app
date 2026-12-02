@@ -42,7 +42,8 @@
   --tone-on-video-5: rgba(255, 255, 255, 0.62);
 }
 :root[data-edition="phone"][data-theme="light"] {
-  --on-accent: #fff;
+  /* Dark text on the accent: white on the light theme's amber was hard to read. */
+  --on-accent: #2a1a0a;
 }
 
 /* ── Type and ground ─────────────────────────────────────────────────────── */
@@ -51,7 +52,7 @@
   font-family: var(--sans);
 }
 :root[data-edition="phone"] :is(.original, .bubble-word, .bubble-char, .cf-word, .wl-word) { font-family: var(--read); }
-:root[data-edition="phone"] :is(h1, h2, h3, .phone-title, .video-title, .phone-reel-text b, .wl-title) {
+:root[data-edition="phone"] :where(h1, h2, h3, .phone-title, .video-title, .phone-reel-text b, .wl-title) {
   font-family: var(--display);
   letter-spacing: -0.01em;
 }
@@ -194,8 +195,22 @@
 :root[data-edition="phone"] .deck-create { height: 48px; border-radius: 16px; background: none; border: 1px dashed var(--border); margin-top: 6px; }
 
 /* Menus (a card's Edit / Move / Delete) open over the dock, not under it. */
-:root[data-edition="phone"] .overflow-list { z-index: 70; }
+:root[data-edition="phone"] .overflow-menu.phone-up .overflow-list { top: auto; bottom: calc(100% + 6px); }
+:root[data-edition="phone"] .overflow-list { z-index: 70; scroll-margin-bottom: calc(var(--dock-room) + 16px + var(--inset-bottom)); scroll-margin-top: calc(var(--topbar-h) + 12px + var(--inset-top)); }
 
+
+/* Tapping a box or button draws no ring round it: a text box always counts
+   as "keyboard focus" to the browser, so a tap drew a thick accent ring
+   outside its accent border. A box being typed in shows a quieter border;
+   the ring comes back for someone moving with a keyboard's Tab
+   (shell.mjs sets data-keys). */
+:root[data-edition="phone"]:not([data-keys="on"]) :focus-visible,
+:root[data-edition="phone"]:not([data-keys="on"]) :has(> :focus-visible) { outline: none !important; }
+:root[data-edition="phone"] :is(input, textarea, select):focus {
+  outline: none;
+  box-shadow: none;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
 
 /* Android paints a flat blue box on whatever is tapped, and sometimes leaves
    it there; the phone's own controls show a tap themselves. */
@@ -220,7 +235,7 @@
   background: color-mix(in srgb, var(--surface) 78%, transparent);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 :root[data-theme="light"] .phone-nav { border-color: rgba(0, 0, 0, 0.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); }
 :root[data-edition="phone"] .phone-tab {
@@ -272,7 +287,7 @@
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 70%, #fff), var(--accent) 60%);
   color: var(--on-accent);
-  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   overflow: hidden;
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
@@ -374,7 +389,7 @@
   background: #000 var(--thumb) center / cover no-repeat !important;
 }
 :root[data-edition="phone"] .video-row, .phone-reel { min-height: clamp(150px, 46vw, 260px); }
-.phone-reel { box-shadow: 0 14px 34px -16px color-mix(in srgb, var(--accent) 60%, transparent); }
+.phone-reel { box-shadow: none; }
 .phone-reel-play {
   position: absolute !important;
   top: 50%;
@@ -410,7 +425,7 @@
 :root[data-edition="phone"] .video-list { display: flex; flex-direction: column; gap: 12px; max-height: none; padding: 0; border: 0; overflow: visible; }
 :root[data-edition="phone"] .video-row > span:first-child,
 :root[data-edition="phone"] .video-mark { display: none; }
-:root[data-edition="phone"] .video-row.current { box-shadow: inset 0 0 0 2px var(--accent); }
+:root[data-edition="phone"] .video-row.current { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent); }
 :root[data-edition="phone"] .video-title { max-width: 100%; font-size: 17px; font-weight: 700; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 :root[data-edition="phone"] .video-status { margin-top: 2px; font-size: 12px; color: rgba(255, 255, 255, 0.72); }
 :root[data-edition="phone"] .video-progress { align-self: stretch; margin-top: 8px; }
@@ -861,22 +876,23 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 86px;
-  padding: 8px 4px;
+  min-height: 78px;
+  padding: 10px 6px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
   background: var(--card);
   color: rgba(255, 255, 255, 0.7);
-  font: 600 12px/1.15 var(--sans);
+  font: 600 clamp(10.5px, 2.9vw, 12px)/1.2 var(--sans);
   text-align: center;
-  transition: transform 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
 }
 :root[data-edition="phone"] .phone-settings-card svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 :root[data-edition="phone"] .phone-settings-card.on {
-  transform: translateY(-4px);
-  border-color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
   color: var(--text);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 :root[data-edition="phone"] .phone-settings-card.on svg { stroke: var(--accent); }
 :root[data-edition="phone"] .settings-layout .settings-page.active {
@@ -892,3 +908,45 @@
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
 }
 :root[data-edition="phone"][data-theme="light"] .phone-settings-card.on { border-color: var(--accent); }
+
+/* ── Room between things (the whole app, measured page by page) ──────────── */
+/* Settings pages: paragraphs, the storage bar and the buttons sat flush
+   against each other. */
+:root[data-edition="phone"] .settings-page.active > * + * { margin-top: 12px; }
+:root[data-edition="phone"] .settings-page.active :is(p, .data-note) { line-height: 1.55; }
+/* Decks: the drag handle (dragging needs a mouse) and an empty fold arrow
+   pushed every name 48px right of its row. */
+:root[data-edition="phone"] .deck-grip,
+:root[data-edition="phone"] .deck-twisty-empty { display: none; }
+:root[data-edition="phone"] .deck-nav-item { min-height: 48px; padding: 10px 12px 10px 16px; border-radius: 14px; }
+/* A card's ⌄ and ⋯: finger-sized, level with each other, always visible. */
+:root[data-edition="phone"] .card-item { padding: 12px 12px 12px 14px; gap: 10px; }
+:root[data-edition="phone"] .card-item-actions { gap: 6px; }
+:root[data-edition="phone"] :is(.card-reveal, .card-menu .overflow-summary) {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
+  border-radius: 50%;
+  background: var(--surface-3);
+  color: var(--text);
+  opacity: 1;
+  font-size: 16px;
+  line-height: 1;
+  list-style: none;
+}
+:root[data-edition="phone"] .card-menu .overflow-summary::-webkit-details-marker { display: none; }
+/* Words to learn: the word is text to tap, not a filled pill. */
+:root[data-edition="phone"] .wl-word { padding: 4px 6px; background: none; border-radius: 10px; text-align: left; }
+:root[data-edition="phone"] .wl-row { gap: 4px 10px; padding: 10px 0; }
+/* A card's menu: each row its own height, the deck picker inside its row. */
+:root[data-edition="phone"] .card-menu .overflow-list { display: grid; gap: 4px; padding: 6px; min-width: 210px; }
+:root[data-edition="phone"] .card-menu .overflow-list > button { height: 44px; border-radius: 12px; text-align: left; padding: 0 14px; }
+:root[data-edition="phone"] .card-move-row { height: auto; min-height: 44px; padding: 4px 6px 4px 14px; border-radius: 12px; }
+:root[data-edition="phone"] .card-move-row select { height: 36px; max-width: 120px; font-size: 13px; }
+/* Touch screens keep a "hover" after a tap, which left a coloured border on
+   whatever card was touched last. */
+:root[data-edition="phone"] .card-item.revealable:hover { border-color: var(--border); }
+:root[data-edition="phone"] .video-row.video-ready:hover,
+:root[data-edition="phone"] .deck-nav-item:hover:not(.active) { background-color: inherit; }
