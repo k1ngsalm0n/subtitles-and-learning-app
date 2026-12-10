@@ -795,6 +795,9 @@
   font-size: 12px;
   text-align: center;
 }
+:root[data-edition="phone"] .review-idle::after { content: none; }
+:root[data-edition="phone"] .review-card.review-empty { min-height: 220px; }
+:root[data-edition="phone"] .review-go-study { height: 46px; padding: 0 22px; border: 0; border-radius: 999px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
 :root[data-edition="phone"] .deck-nav-item { background: none; color: var(--muted); border-radius: 14px; }
 :root[data-edition="phone"] .deck-nav-item.active { background: var(--surface); color: var(--text); }
 

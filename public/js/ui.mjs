@@ -1447,6 +1447,21 @@ export function renderCardList(els) {
   }
 }
 
+function emptyReviewHtml(title, text, action = "") {
+  return `<div class="review-empty-state"><strong>${title}</strong><p class="muted">${text}</p>${action}</div>`;
+}
+
+// When the soonest card already in review comes due again (new cards wait on
+// the daily limit, not a date), or null.
+function nextReviewDue(cards, now = Date.now()) {
+  let next = null;
+  for (const card of cards) {
+    if ((card.state || "new") === "new" || !(card.due > now)) continue;
+    if (next === null || card.due < next) next = card.due;
+  }
+  return next;
+}
+
 // Re-render when the next learning card comes due, so "Again" cards reappear
 // on their own without a manual refresh.
 let _reviewTimer = 0;
@@ -1468,22 +1483,38 @@ export function renderReviewCard(els) {
 
   const gradeButtons = document.querySelectorAll("#cardsView .grade-button");
 
+  const panel = e.reviewCard.closest(".review-panel");
+  panel?.classList.toggle("review-idle", !card);
+  e.reviewCard.classList.toggle("review-empty", !card);
   if (!card) {
-    const total = cardsInDeck(state.selectedDeckId).length;
+    const deckCards = cardsInDeck(state.selectedDeckId);
     const upcoming = nextLearningDue();
     if (upcoming) {
       // A card graded Again is waiting on its learning step — count it down.
       const wait = Math.max(1000, upcoming - Date.now());
-      e.reviewCard.innerHTML = `<p>Next card in ${formatInterval(wait)}.</p>`;
+      e.reviewCard.innerHTML = emptyReviewHtml("Almost done", `Next card in ${formatInterval(wait)}.`);
       _reviewTimer = setTimeout(() => {
         renderReviewCard(e);
         renderDeckNav(e);
         updateStats(e);
       }, Math.min(wait + 100, 60_000));
+    } else if (deckCards.length) {
+      const next = nextReviewDue(deckCards);
+      e.reviewCard.innerHTML = emptyReviewHtml(
+        "All caught up",
+        next ? `Next review in ${formatInterval(next - Date.now())}.` : "Nothing more to study in this deck today.",
+      );
     } else {
-      e.reviewCard.innerHTML = total
-        ? "<p>All caught up — nothing more to study in this deck today.</p>"
-        : "<p>No flashcards in this deck yet.</p>";
+      // A new reader lands here first: say how a card is made, and take them there.
+      const allEmpty = !state.cards.length;
+      e.reviewCard.innerHTML = emptyReviewHtml(
+        allEmpty ? "No cards yet" : "No cards in this deck",
+        `${IS_PHONE || matchMedia("(hover: none)").matches ? "Tap" : "Click"} any word in a video's subtitles and save it as a card.`,
+        allEmpty ? `<button type="button" class="review-go-study">Go to my videos</button>` : "",
+      );
+      e.reviewCard.querySelector(".review-go-study")?.addEventListener("click", () =>
+        document.querySelector('.nav-tab[data-view="study"]')?.click(),
+      );
     }
     e.flipCard.hidden = true;
     gradeButtons.forEach((b) => (b.hidden = true));
