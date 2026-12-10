@@ -192,7 +192,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     const ready = (state.sources || []).filter((s) => s.status === "ready").length;
     const dueNow = Number($("#reviewDue")?.textContent) || 0;
     titleSub.textContent =
-      view === "cards" ? (dueNow ? `${dueNow} to review` : "All caught up") : view === "settings" ? "" : ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Learn from any video";
+      view === "cards" ? (dueNow ? `${dueNow} to review` : (state.cards || []).length ? "All caught up" : "No cards yet") : view === "settings" ? "" : ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Learn from any video";
     stageBack.innerHTML = `${ICONS.home}<span></span>`;
     stageBack.querySelector("span").textContent = currentTitle();
     const lines = state.subtitles?.length || 0;
