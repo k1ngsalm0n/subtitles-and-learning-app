@@ -2929,6 +2929,9 @@ dialog.card-modal { width: min(380px, calc(100vw - 32px)); padding: 14px 16px; }
     animation: sheet-up 0.18s ease-out;
   }
   dialog.card-modal { width: calc(100vw - 16px); max-height: calc(100dvh - 16px); }
+  /* With the word sheet up, a note at the bottom would sit on its buttons
+     (+ Flashcard, I know this): notes go to the top until it closes. */
+  body:has(.word-bubble:not([hidden])) .toast-container { top: calc(var(--topbar-h) + 8px); bottom: auto; }
 }
 @keyframes sheet-up {
   from { transform: translateY(40px); opacity: 0; }

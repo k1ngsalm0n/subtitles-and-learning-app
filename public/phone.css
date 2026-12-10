@@ -721,6 +721,23 @@
   animation: sheet-up 0.18s ease-out;
 }
 :root[data-edition="phone"] .word-bubble :is(.bubble-meaning, .bubble-char-meaning, .bubble-explanation, .bubble-defs) { color: rgba(255, 255, 255, 0.86); }
+/* The word card is dark glass in both themes, so in the light theme it takes
+   the dark theme's colours: the light ones (deep green pinyin, cream buttons,
+   a grey tag) were dark on dark there. */
+:root[data-edition="phone"][data-theme="light"] .word-bubble {
+  color-scheme: dark;
+  --text: #f3e6d6;
+  --muted: #a8917c;
+  --surface: #221915;
+  --surface-2: #2c211b;
+  --surface-3: #3a2b22;
+  --border: #3a2b22;
+  --tone1: #ff7b72;
+  --tone2: #ffb347;
+  --tone3: #9be37d;
+  --tone4: #7fc4ff;
+}
+:root[data-edition="phone"][data-theme="light"] .word-bubble .bubble-tag { background: rgba(255, 255, 255, 0.1); color: #ddd; }
 :root[data-edition="phone"] .bubble-word { font-size: 30px; font-weight: 700; color: var(--on-glass); }
 :root[data-edition="phone"] .bubble-heading {
   color: rgba(255, 255, 255, 0.55);
@@ -832,6 +849,7 @@
 }
 /* In the player the bottom is the subtitle and its prompts ("Transcribe it"),
    so notes come in at the top, under the back button. */
+:root[data-edition="phone"] body:has(.word-bubble:not([hidden])) .toast-container { top: calc(56px + var(--inset-top)) !important; bottom: auto !important; }
 :root[data-phone-screen="player"][data-phone-view="study"] .toast-container { top: calc(56px + var(--inset-top)) !important; bottom: auto !important; right: calc(var(--side-room) + 8px); }
 
 /* ── Moving between screens: the page turns over like a flashcard
