@@ -34,6 +34,9 @@ jobs:
       # Full CC-CEDICT (CC BY-SA 4.0, licence kept in the file's header) for
       # pinyin, word cuts and meanings on the phone.
       - run: node scripts/fetch-cedict.mjs
+      # Make Me a Hanzi's stroke order (Arphic Public License), cut into
+      # pieces by the build so a phone fetches only what it shows.
+      - run: curl -fsSL -o data/graphics.txt https://raw.githubusercontent.com/skishore/makemeahanzi/master/graphics.txt
       - run: node scripts/build-phone.mjs --out dist/phone
       # The site used to be the gh-pages branch, holding only the Phase 0
       # phone test page; it stays at /phone-test/.

@@ -3,6 +3,7 @@
 // n must be drawn before stroke n+1. Works with mouse, trackpad, and touch
 // through one Pointer Events code path.
 
+import { IS_PHONE } from "./edition.mjs";
 import { state, getCurrentReviewCard } from "./state.mjs";
 import { getStrokes } from "./strokes.mjs";
 import { gradeStroke } from "./strokegrade.mjs";
@@ -57,7 +58,7 @@ export async function openPractice(card) {
   const els = _els;
   const entries = (await getStrokes(card.word)).filter((entry) => entry.data);
   if (!entries.length) {
-    showToast("No stroke data for this word — run `npm run sync` to download it.");
+    showToast(IS_PHONE ? "No stroke order for this word." : "No stroke data for this word — run `npm run sync` to download it.");
     return;
   }
   _session = {
