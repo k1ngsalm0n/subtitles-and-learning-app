@@ -28,7 +28,8 @@
 // never commit it), with its password beside it. STELE_ANDROID_KEYSTORE /
 // STELE_ANDROID_KEYSTORE_PASSWORD name another (CI). Lose it and readers have
 // to uninstall — losing their cards — to take the next version: back it up.
-// --debug signs with the SDK's debug key instead, for trying a build.
+// --debug signs with the SDK's debug key instead, and marks the app
+// debuggable so its WebView can be inspected, for trying a build.
 
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -182,7 +183,11 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
       "--target-sdk-version", String(TARGET_SDK), "--version-code", String(code), "--version-name", pkg.version,
       // Already-compressed files gain nothing from zipping again, and the
       // dictionary is read whole on every start.
-      "-0", "png", "-0", "mp4", compiled]);
+      "-0", "png", "-0", "mp4",
+      // A debug build is debuggable, so its page can be inspected from the
+      // computer (chrome://inspect, or Playwright over adb).
+      ...(debug ? ["--debug-mode"] : []),
+      compiled]);
 
     // 3. Code.
     const classes = path.join(work, "classes");

@@ -146,6 +146,15 @@ export function speak(text, lang, rate = "fast") {
     return true;
   }
 
+  // The Android app: its WebView has no speechSynthesis, and there's no
+  // server to ask, but the phone's own text-to-speech is lent to the page.
+  const android = globalThis.SteleAndroid;
+  if (typeof android?.speak === "function") {
+    try {
+      if (android.speak(trimmed, lang || "", slow)) return true;
+    } catch {}
+  }
+
   speakViaServer(trimmed, lang, slow ? "slow" : "fast");
   return true;
 }

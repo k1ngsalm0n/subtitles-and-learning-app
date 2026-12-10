@@ -1,4 +1,5 @@
 import { revealPhoneTranscript } from "./phonelayout.mjs";
+import { IS_PHONE } from "./edition.mjs";
 import {
   state,
   getCurrentReviewCard,
@@ -1431,7 +1432,7 @@ export function renderCardList(els) {
     e.cardList.innerHTML = `<p class="muted">${
       query
         ? "No cards match your search."
-        : "Click words in the transcript or add cards manually."
+        : `${IS_PHONE ? "Tap" : "Click"} words in the transcript or add cards manually.`
     }</p>`;
     return;
   }
