@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from stele_browser import FakeGroq, PhoneEditionTestCase
+from test_phone_edition import open_library
 
 CLIP = Path(__file__).parent / "fixtures" / "clip.mp4"
 PC = "https://pc.tail1.ts.net"
@@ -84,6 +85,7 @@ class PhoneLink(PhoneEditionTestCase):
         page.wait_for_selector(".toast", state="attached")
         self.assertIn("Linked to your computer", page.inner_text("body"))
         page.keyboard.press("Escape")  # the Groq dialog; links don't need a key
+        open_library(page)
         self.assertTrue(page.locator("#sourceUrl").is_visible())
         self.assertTrue(page.locator("#queueUrl").is_visible())
 
@@ -107,6 +109,7 @@ class PhoneLink(PhoneEditionTestCase):
         page.reload()
         page.wait_for_selector("#transcript .line .word", state="attached")
         page.keyboard.press("Escape")
+        open_library(page)
         row.locator(".video-title").tap()
         page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')")
         page.wait_for_function("document.querySelector('#video').src.startsWith('blob:')")
@@ -128,3 +131,26 @@ class PhoneLink(PhoneEditionTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_home_hands_a_youtube_video_to_the_computer(self):
+        computer = FakeComputer()
+        page, _, _ = self.linked_phone(computer)
+        page.keyboard.press("Escape")
+        page.wait_for_selector("#phoneDiscover .pd-card")
+        page.locator("#phoneDiscover .pd-card", has_text="What do you like about Taiwan?").tap()
+        self.assertIn("computer", page.inner_text("#phoneItem .pd-how"))
+        page.locator("#phoneItem .pd-go").tap()
+        # The Library, with the import on its way through the computer.
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneScreen"), "library")
+        page.locator("#videoList .video-row", has_text="A YouTube song").wait_for(timeout=15000)
+        page.wait_for_function("JSON.parse(localStorage.getItem('stele.sources') || '[]').some(s => s.status === 'ready')", timeout=15000)
+        sent = [r for r in computer.requests if r["path"] == "/api/import-url"][0]
+        self.assertEqual(json.loads(sent["body"])["url"], "https://www.youtube.com/watch?v=Nx3DmOjue6Q")
+        # Back on Home it's marked, and opens from the phone's own copy.
+        page.locator('.phone-tab[data-tab="study"]').tap()
+        card = page.locator("#phoneDiscover .pd-card", has_text="What do you like about Taiwan?")
+        card.locator(".pd-saved").wait_for()
+        card.tap()
+        page.locator("#phoneItem .pd-go", has_text="Open it").tap()
+        page.wait_for_function("document.documentElement.dataset.phoneScreen === 'player'")
+        page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')")

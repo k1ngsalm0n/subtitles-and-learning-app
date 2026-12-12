@@ -86,11 +86,26 @@
   height: calc(var(--topbar-h) + var(--inset-top));
   padding: var(--inset-top) 12px 0 16px;
   gap: 8px;
+  /* A wash of the studied language's colours (discover.mjs sets --study-*),
+     faint enough that the warm browns stay the app's own. */
   background:
-    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+    radial-gradient(90% 140% at 0% 0%, color-mix(in srgb, var(--study-1, var(--accent)) 16%, transparent), transparent 62%),
+    radial-gradient(70% 120% at 100% 0%, color-mix(in srgb, var(--study-2, var(--accent)) 10%, transparent), transparent 60%),
     var(--bg);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 14%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--study-1, var(--accent)) 16%, transparent);
   backdrop-filter: none;
+}
+/* The language's colours as a thin stripe along the bar's lower edge. */
+:root[data-edition="phone"][data-study] .topbar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--study-stripe);
+  opacity: 0.55;
+  pointer-events: none;
 }
 :root[data-edition="phone"] :is(.brand, .nav-tabs, .topbar-right) { display: none !important; }
 .phone-heading { flex: 1; min-width: 0; display: flex; align-items: center; gap: 11px; }
@@ -133,6 +148,39 @@
   background: none;
 }
 :root:is([data-phone-view="settings"], [data-phone-view="cards"]) .phone-back { display: grid; place-items: center; }
+
+/* The language being learned: a round badge in its colours and its own
+   name; tapped, the list of languages (discover.mjs). */
+:root[data-edition="phone"] .phone-study {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 11px 0 3px;
+  border: 1px solid color-mix(in srgb, var(--study-1, var(--accent)) 35%, var(--border));
+  background: color-mix(in srgb, var(--study-1, var(--accent)) 9%, var(--surface));
+  color: var(--text);
+  font: 600 13px/1 var(--sans);
+}
+:root[data-edition="phone"]:not([data-phone-view="study"]) .phone-study { display: none; }
+.phone-study-dot {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  /* The flag's colours as a ring round the language's own letter. */
+  background:
+    radial-gradient(circle, var(--surface) 0 58%, transparent 59%),
+    conic-gradient(from -30deg, var(--study-1) 0 33.3%, var(--study-2) 33.3% 66.6%, var(--study-3) 66.6%);
+  color: var(--text);
+  font: 800 12px/1 var(--read);
+  letter-spacing: -0.02em;
+}
+/* On a narrow phone the badge alone says enough. */
+@media (max-width: 370px) { .phone-study-name { display: none; } :root[data-edition="phone"] .phone-study { padding-right: 3px; } }
 :root[data-edition="phone"] .phone-chip {
   flex: 0 1 auto;
   min-width: 0;
@@ -148,7 +196,7 @@
   font-size: 12px;
   font-weight: 500;
 }
-:root[data-edition="phone"]:not([data-phone-view="study"]) #phoneLangs { display: none; }
+:root[data-edition="phone"]:not([data-phone-view="study"][data-phone-screen="library"]) #phoneLangs { display: none; }
 :root[data-phone-langs="open"] #phoneLangs { color: var(--accent); border-color: var(--accent); }
 :root[data-edition="phone"] .phone-icon {
   flex: none;
@@ -226,10 +274,10 @@
   bottom: calc(12px + var(--inset-bottom));
   z-index: 50;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: 1fr 1fr auto 1fr 1fr;
   align-items: center;
   height: var(--nav-h);
-  padding: 0 10px;
+  padding: 0 6px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 28px;
   background: color-mix(in srgb, var(--surface) 78%, transparent);
@@ -238,35 +286,38 @@
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 :root[data-theme="light"] .phone-nav { border-color: rgba(0, 0, 0, 0.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); }
+/* Each place: its icon in a pill (filled when chosen) over its name. */
 :root[data-edition="phone"] .phone-tab {
   position: relative;
-  height: 46px;
-  padding: 0 14px;
+  justify-self: center;
+  width: 100%;
+  max-width: 76px;
+  height: 54px;
+  padding: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  gap: 3px;
   border: 0;
-  border-radius: 23px;
+  border-radius: 18px;
   background: none;
   color: var(--muted);
-  font: 700 14px/1 var(--sans);
-  transition: background 0.3s ease, color 0.3s ease;
+  font: 600 10.5px/1 var(--sans);
+  transition: color 0.3s ease;
 }
-:root[data-edition="phone"] .phone-tab-study { justify-self: start; }
-:root[data-edition="phone"] .phone-tab-cards { justify-self: end; }
-.phone-tab svg { width: 24px; height: 24px; flex: none; }
-.phone-tab-label {
-  max-width: 0;
-  overflow: hidden;
-  opacity: 0;
-  white-space: nowrap;
-  transition: max-width 0.35s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.2s ease;
+.phone-tab svg {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  padding: 3px 14px;
+  border-radius: 14px;
+  box-sizing: content-box;
+  transition: background 0.3s ease;
 }
-:root[data-edition="phone"] .phone-tab.on {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  color: var(--accent);
-}
-.phone-tab.on .phone-tab-label { max-width: 70px; opacity: 1; }
+.phone-tab-label { white-space: nowrap; }
+:root[data-edition="phone"] .phone-tab.on { color: var(--accent); }
+:root[data-edition="phone"] .phone-tab.on svg { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .phone-tab.phone-pop svg { animation: phone-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
 @keyframes phone-pop {
   0% { transform: scale(1); }
@@ -278,8 +329,10 @@
 /* ＋: raised out of the bar, with a ring cut in the bar's colour. */
 :root[data-edition="phone"] .phone-tab-add {
   justify-self: center;
-  width: 66px;
-  height: 66px;
+  width: 62px;
+  max-width: none;
+  height: 62px;
+  margin-inline: 2px;
   margin-top: -34px;
   padding: 0;
   justify-content: center;
@@ -291,7 +344,7 @@
   overflow: hidden;
   transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1);
 }
-.phone-tab-add svg { position: relative; width: 28px; height: 28px; stroke-width: 2.6; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+.phone-tab-add svg { position: relative; width: 28px; height: 28px; padding: 0; stroke-width: 2.6; transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
 :root[data-edition="phone"] .phone-tab-add:active { transform: scale(0.9); }
 .phone-tab-add:active svg { transform: rotate(90deg); }
 
@@ -299,7 +352,7 @@
 .phone-badge {
   position: absolute;
   top: 2px;
-  left: 30px;
+  left: calc(50% + 6px);
   min-width: 19px;
   height: 19px;
   padding: 0 5px;
@@ -315,7 +368,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .phone-tab.phone-pop svg, .phone-badge.phone-pop { animation: none; }
-  .phone-tab-label, .phone-tab-add, .phone-tab-add svg { transition: none; }
+  .phone-tab, .phone-tab svg, .phone-tab-add, .phone-tab-add svg { transition: none; }
 }
 
 /* ── Study, both screens ─────────────────────────────────────────────────── */
@@ -335,7 +388,9 @@
 :root[data-edition="phone"] #translateButton { background: var(--accent); color: var(--on-accent); font-weight: 600; }
 
 /* ── Home: a feed of big cards. ──────────────────────────────────────────── */
-:root[data-phone-screen="library"] :is(.media-pane, .transcript-pane) { display: none; }
+:root:is([data-phone-screen="library"], [data-phone-screen="discover"]) :is(.media-pane, .transcript-pane) { display: none; }
+:root[data-phone-screen="discover"] .learning-pane { display: none; }
+:root[data-edition="phone"]:not([data-phone-screen="discover"]) .phone-discover { display: none; }
 :root[data-edition="phone"] .url-row { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin-top: 0; padding-top: 2px; border-top: 0; }
 /* The row's input is `flex: 1 1 180px` for a row; stacked, that 180px became
    its height, and the link box (linked to a computer) stood 180px tall. */
@@ -1053,3 +1108,188 @@
 /* A screenshot's interface lines, folded away: a button with room inside. */
 :root[data-edition="phone"] .chrome-toggle { height: 38px; margin: 6px 0 0 14px; padding: 0 16px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.75); font-size: 13.5px; }
 :root[data-theme="light"] .phone-add-choice i { color: color-mix(in srgb, var(--accent) 55%, #3a2000); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+
+/* ── Home: things to learn from (discover.mjs). A greeting card in the
+   language's colours, chips to narrow it down, then a row per kind —
+   videos, podcasts, audiobooks, music — that scrolls sideways; a chip
+   chosen shows that kind as one column of big cards. ─────────────────── */
+.phone-discover { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; min-width: 0; }
+.pd-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 16px 16px 14px;
+  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--study-1) 22%, var(--border));
+  background:
+    radial-gradient(120% 120% at 100% 0%, color-mix(in srgb, var(--study-2) 22%, transparent), transparent 55%),
+    radial-gradient(120% 140% at 0% 100%, color-mix(in srgb, var(--study-1) 24%, transparent), transparent 60%),
+    var(--surface);
+}
+.pd-stripe { position: absolute; top: 0; left: 0; right: 0; height: 4px; background: var(--study-stripe); opacity: 0.8; }
+.pd-hello { margin: 2px 0 3px; font: 700 19px/1.25 var(--read); color: var(--text); overflow-wrap: anywhere; }
+:root[data-edition="phone"] .pd-hero h2 { margin: 0; font-size: 15px; font-weight: 600; color: color-mix(in srgb, var(--study-ink) 45%, var(--text)); font-family: var(--sans); letter-spacing: 0; }
+.pd-hero-note { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+
+.pd-chips, .pd-levels {
+  display: flex;
+  gap: 8px;
+  margin: 0 -14px;
+  padding: 0 14px 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.pd-chips::-webkit-scrollbar, .pd-levels::-webkit-scrollbar, .pd-row::-webkit-scrollbar { display: none; }
+.pd-levels { margin-top: -6px; }
+:root[data-edition="phone"] .pd-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 99px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+:root[data-edition="phone"] .pd-chip svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-edition="phone"] .pd-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+:root[data-edition="phone"] .pd-chip-level { height: 30px; padding: 0 12px; font-size: 12.5px; color: var(--muted); }
+.pd-chip-level::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--level); }
+
+/* Levels, the same three colours everywhere they're named. */
+.pd-level-beginner { --level: #6cc58a; }
+.pd-level-intermediate { --level: #e9b04a; }
+.pd-level-advanced { --level: #e3736b; }
+span.pd-level { color: var(--level); font-weight: 600; }
+:root[data-theme="light"] .pd-level-beginner { --level: #2f8a4f; }
+:root[data-theme="light"] .pd-level-intermediate { --level: #a26a00; }
+:root[data-theme="light"] .pd-level-advanced { --level: #b8412f; }
+
+.pd-sections { display: flex; flex-direction: column; gap: 18px; }
+.pd-section h3 { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 0 2px 10px; font-size: 19px; }
+.pd-section h3 span { position: relative; }
+/* Underlined in the language's colours. */
+.pd-section h3 span::after { content: ""; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px; border-radius: 2px; background: var(--study-stripe); opacity: 0.7; }
+.pd-section h3 small { color: var(--muted); font: 500 12px/1.3 var(--sans); }
+.pd-row {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(72vw, 300px);
+  gap: 12px;
+  margin: 0 -14px;
+  padding: 0 14px 4px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 14px;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.pd-grid { display: flex; flex-direction: column; gap: 16px; }
+
+:root[data-edition="phone"] .pd-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  text-align: left;
+  scroll-snap-align: start;
+}
+.pd-thumb {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--study-1) 35%, transparent), transparent 60%),
+    var(--card);
+}
+.pd-thumb { background-image: var(--thumb, none), radial-gradient(120% 120% at 0% 0%, color-mix(in srgb, var(--study-1) 35%, transparent), transparent 60%), var(--card); background-size: cover; background-position: center; background-repeat: no-repeat; }
+/* An audiobook's cover is square: shown whole, on the language's colours. */
+.pd-thumb[data-kind="audiobook"] {
+  background-image: var(--thumb, none), radial-gradient(100% 100% at 50% 0%, color-mix(in srgb, var(--study-2) 30%, transparent), transparent 70%), var(--card);
+  background-size: contain, cover, cover;
+}
+.pd-kind {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+}
+.pd-kind svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pd-time, .pd-saved {
+  position: absolute;
+  bottom: 8px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font: 600 11.5px/1.2 var(--sans);
+}
+.pd-time { right: 8px; }
+.pd-saved { left: 8px; background: var(--accent); color: var(--on-accent); }
+.pd-text { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; padding: 0 2px; text-align: left; }
+.pd-text > * { max-width: 100%; }
+.pd-text b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.pd-text small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pd-card:active .pd-thumb { transform: scale(0.98); }
+.pd-card-wide .pd-text b { font-size: 16px; }
+
+/* One thing, opened: a sheet with its picture, what Learn will do, and Learn. */
+.pd-sheet-thumb { margin: 2px 0 12px; }
+:root[data-edition="phone"] .phone-item .phone-add-panel h2 { margin: 0 2px 2px; font-size: 19px; line-height: 1.3; }
+.pd-by { margin: 0 2px; color: var(--muted); font-size: 13.5px; }
+.pd-facts { margin: 6px 2px 0; color: var(--muted); font-size: 13px; }
+.pd-how { margin: 12px 2px; font-size: 14px; line-height: 1.5; }
+.pd-status { margin: 8px 2px; color: #e3736b; font-size: 13.5px; line-height: 1.45; }
+.pd-bar { display: block; height: 6px; margin: 0 2px 10px; overflow: hidden; border-radius: 3px; background: var(--surface-3); }
+.pd-bar b { display: block; width: 0; height: 100%; background: var(--accent); transition: width 0.2s ease; }
+.pd-bar.pd-bar-unknown b { animation: pd-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes pd-pulse { from { opacity: 0.35; } to { opacity: 1; } }
+:root[data-edition="phone"] .pd-go { width: 100%; height: 50px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font-size: 15.5px; font-weight: 700; }
+:root[data-edition="phone"] .pd-go:disabled { opacity: 0.7; }
+.pd-web { display: flex; align-items: center; justify-content: center; height: 46px; margin-top: 8px; border: 1px solid var(--border); border-radius: 16px; color: var(--text); font-size: 14.5px; font-weight: 600; text-decoration: none; }
+
+/* The language list. */
+.pd-lang-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+:root[data-edition="phone"] .pd-lang {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 60px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 16px;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+:root[data-edition="phone"] .pd-lang[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--study-1) 45%, var(--border));
+  background: color-mix(in srgb, var(--study-1) 10%, var(--surface));
+}
+.pd-lang .phone-study-dot { width: 40px; height: 40px; font-size: 16px; }
+.pd-lang-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pd-lang-text b { font: 700 16px/1.2 var(--read); }
+.pd-lang-text small { color: var(--muted); font-size: 12.5px; }
+.pd-lang-check { color: var(--accent); font-size: 18px; font-weight: 800; }
+@media (prefers-reduced-motion: reduce) { .pd-bar b { transition: none; } .pd-bar.pd-bar-unknown b { animation: none; } }

@@ -29,4 +29,5 @@ class PhoneReviewEmpty(PhoneEditionTestCase):
         swipe_hint = page.evaluate("getComputedStyle(document.querySelector('.review-panel'), '::after').content")
         self.assertEqual(swipe_hint, "none")
         page.locator(".review-go-study").tap()
-        self.assertTrue(page.locator("#phoneContinue").is_visible())
+        # Home: something to learn from.
+        self.assertTrue(page.locator("#phoneDiscover").is_visible())
