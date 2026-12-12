@@ -1,0 +1,90 @@
+{
+  "about": [
+    "Things to learn from, per study language: the phone's Home (js/phone/discover.mjs).",
+    "kind     — video | podcast | audiobook | music",
+    "youtube  — a YouTube video id: imported through Stele on the reader's computer (a phone can't run yt-dlp).",
+    "audio    — a public-domain LibriVox recording on archive.org, which sends CORS headers, so the phone",
+    "           downloads it itself and Groq transcribes it: no computer needed.",
+    "archive  — the archive.org item the audio comes from (its cover picture and page).",
+    "level    — Beginner | Intermediate | Advanced; minutes — its length, rounded.",
+    "Checked by `node scripts/check-discover.mjs` (every video still there, every recording still served)."
+  ],
+  "languages": {
+    "zh": [
+      { "kind": "video", "title": "What do you like about Taiwan?", "by": "Easy Mandarin", "level": "Beginner", "minutes": 5, "youtube": "Nx3DmOjue6Q" },
+      { "kind": "video", "title": "HSK1 story: 我的家 My Home", "by": "Mandarin Click", "level": "Beginner", "minutes": 4, "youtube": "rbLlUXT72C4" },
+      { "kind": "video", "title": "Streettalk Ep. 8 — Mandarin from the streets", "by": "Better in Chinese", "level": "Intermediate", "minutes": 5, "youtube": "KAICBWsW8XM" },
+      { "kind": "video", "title": "Slow Chinese vlog: what I eat in a day", "by": "jiayouchinese", "level": "Beginner", "minutes": 16, "youtube": "oLHfnK9IVZs" },
+      { "kind": "video", "title": "A university student talks about her life", "by": "Mandarin Corner", "level": "Intermediate", "minutes": 23, "youtube": "V9fbCgPQ-wc" },
+      { "kind": "podcast", "title": "慢速中文：我為什麼開始看書", "by": "Chinese Mandarin with Yani", "level": "Intermediate", "minutes": 4, "youtube": "gHRI8Q-6J6w" },
+      { "kind": "podcast", "title": "Tiny joys in my new apartment", "by": "Chinese at Dawn", "level": "Intermediate", "minutes": 16, "youtube": "Ux4iC4ZPFvM" },
+      { "kind": "podcast", "title": "A remedy for unhappiness?", "by": "Chinese at Dawn", "level": "Advanced", "minutes": 24, "youtube": "mH3-F9Fl15Y" },
+      { "kind": "audiobook", "title": "聊齋志異 · 考城隍", "by": "Pu Songling · LibriVox", "level": "Advanced", "minutes": 5, "audio": "https://archive.org/download/liaozhai_zhiyi_0906_librivox-1/liaozhai_01_pusongling_64kb.mp3", "archive": "liaozhai_zhiyi_0906_librivox-1" },
+      { "kind": "audiobook", "title": "唐詩三百首 · 感遇 其一", "by": "Zhang Jiuling · LibriVox", "level": "Advanced", "minutes": 1, "audio": "https://archive.org/download/300_tang_poems_vol_1_librivox/300tangpoems_vol_1_001_64kb.mp3", "archive": "300_tang_poems_vol_1_librivox" },
+      { "kind": "audiobook", "title": "弟子規", "by": "Li Yuexiu · LibriVox", "level": "Intermediate", "minutes": 10, "audio": "https://archive.org/download/di_zi_gui_0805_librivox/dizigui_mandarin_liyuexiu_64kb.mp3", "archive": "di_zi_gui_0805_librivox" },
+      { "kind": "music", "title": "稻香 Rice Field", "by": "周杰倫 Jay Chou", "level": "Intermediate", "minutes": 4, "youtube": "sHD_z90ZKV0" },
+      { "kind": "music", "title": "爺爺泡的茶 Grandpa's Tea", "by": "周杰倫 Jay Chou", "level": "Intermediate", "minutes": 4, "youtube": "LdPjnubLRN0" },
+      { "kind": "music", "title": "月亮代表我的心", "by": "鄧麗君 Teresa Teng", "level": "Beginner", "minutes": 3, "youtube": "IgvDMB5fR-8" }
+    ],
+    "es": [
+      { "kind": "video", "title": "The easiest Spanish story you'll ever see", "by": "Dreaming Spanish", "level": "Beginner", "minutes": 10, "youtube": "hr8nHuFCQ2s" },
+      { "kind": "video", "title": "Beginner story: the chocolate cake", "by": "Dreaming Spanish", "level": "Beginner", "minutes": 8, "youtube": "_raLMEnUGbI" },
+      { "kind": "video", "title": "What are you doing today?", "by": "Easy Spanish", "level": "Beginner", "minutes": 8, "youtube": "SCS1dJ35lig" },
+      { "kind": "video", "title": "What locals like and dislike about Barcelona", "by": "Easy Spanish", "level": "Intermediate", "minutes": 9, "youtube": "DwbAW8G-57A" },
+      { "kind": "podcast", "title": "A Colombian living in the USA", "by": "Españolistos", "level": "Intermediate", "minutes": 32, "youtube": "BSrLZQ6KBvE" },
+      { "kind": "podcast", "title": "25 expressions to sound more natural", "by": "Españolistos", "level": "Intermediate", "minutes": 30, "youtube": "qTCmd23omdE" },
+      { "kind": "audiobook", "title": "El águila y la zorra", "by": "Esopo · LibriVox", "level": "Beginner", "minutes": 3, "audio": "https://archive.org/download/fabulas_esopo_01_librivox/fabula_01_004_esopo_64kb.mp3", "archive": "fabulas_esopo_01_librivox" },
+      { "kind": "audiobook", "title": "Caperucita Roja", "by": "Hermanos Grimm · LibriVox", "level": "Beginner", "minutes": 11, "audio": "https://archive.org/download/cuentos_grimm_01_1109_librivox/cuentos_01_grimm_64kb.mp3", "archive": "cuentos_grimm_01_1109_librivox" },
+      { "kind": "audiobook", "title": "El Rey Rana", "by": "Hermanos Grimm · LibriVox", "level": "Intermediate", "minutes": 10, "audio": "https://archive.org/download/cuentos_grimm_01_1109_librivox/cuentos_03_grimm_64kb.mp3", "archive": "cuentos_grimm_01_1109_librivox" },
+      { "kind": "music", "title": "La Bicicleta", "by": "Carlos Vives, Shakira", "level": "Intermediate", "minutes": 4, "youtube": "-UV0QGLmYys" },
+      { "kind": "music", "title": "Chantaje", "by": "Shakira ft. Maluma", "level": "Intermediate", "minutes": 3, "youtube": "6Mgqbai3fKo" }
+    ],
+    "fr": [
+      { "kind": "video", "title": "Friday night in Paris: what are your plans?", "by": "Easy French", "level": "Beginner", "minutes": 8, "youtube": "Dvx6IAiDx_c" },
+      { "kind": "video", "title": "9 questions to get to know someone", "by": "Easy French", "level": "Beginner", "minutes": 13, "youtube": "695ludBa7sc" },
+      { "kind": "video", "title": "Why do you live in Paris?", "by": "Easy French", "level": "Intermediate", "minutes": 9, "youtube": "YCuU4SjcS2A" },
+      { "kind": "video", "title": "8 expressions pour réagir comme les Français", "by": "Français Authentique", "level": "Intermediate", "minutes": 11, "youtube": "kYMmKCo8N-Y" },
+      { "kind": "podcast", "title": "E01 Apprendre le français naturellement", "by": "innerFrench", "level": "Intermediate", "minutes": 28, "youtube": "MHoDEP-rF4c" },
+      { "kind": "podcast", "title": "E03 Les pays les plus heureux du monde", "by": "innerFrench", "level": "Intermediate", "minutes": 28, "youtube": "7F9_g5Je7IQ" },
+      { "kind": "audiobook", "title": "Le Corbeau et le Renard", "by": "La Fontaine · LibriVox", "level": "Intermediate", "minutes": 1, "audio": "https://archive.org/download/fables_lafontaine_01_librivox/fables_01_02_lafontaine_64kb.mp3", "archive": "fables_lafontaine_01_librivox" },
+      { "kind": "audiobook", "title": "Le petit Chaperon rouge", "by": "Charles Perrault · LibriVox", "level": "Beginner", "minutes": 5, "audio": "https://archive.org/download/contes_temps_passe_librivox/contes_du_temps_passe_02_perrault_64kb.mp3", "archive": "contes_temps_passe_librivox" },
+      { "kind": "audiobook", "title": "Le tour du monde en 80 jours · 1", "by": "Jules Verne · LibriVox", "level": "Advanced", "minutes": 12, "audio": "https://archive.org/download/tour_du_monde_en_80_jours_librivox/tour_monde_01_verne_64kb.mp3", "archive": "tour_du_monde_en_80_jours_librivox" },
+      { "kind": "music", "title": "papaoutai", "by": "Stromae", "level": "Intermediate", "minutes": 4, "youtube": "oiKj0Z_Xnjc" }
+    ],
+    "de": [
+      { "kind": "video", "title": "Nicos Weg A1 · Folge 1: Hallo!", "by": "Deutsch lernen mit der DW", "level": "Beginner", "minutes": 2, "youtube": "dC6ZGLzdaTs" },
+      { "kind": "video", "title": "Nicos Weg A1 · Folge 46: Ich mag (nicht)!", "by": "Deutsch lernen mit der DW", "level": "Beginner", "minutes": 2, "youtube": "sEu2PqmGrgw" },
+      { "kind": "video", "title": "Berlin, what are you doing today?", "by": "Easy German", "level": "Intermediate", "minutes": 12, "youtube": "Md0LHGVgFIY" },
+      { "kind": "video", "title": "How important is money to you?", "by": "Easy German", "level": "Intermediate", "minutes": 14, "youtube": "Lfoai_nP7lc" },
+      { "kind": "podcast", "title": "Our weekend in slow German", "by": "Super Easy German", "level": "Beginner", "minutes": 15, "youtube": "u8M5d4XyNYQ" },
+      { "kind": "podcast", "title": "Slow German podcast 1: sich vorstellen", "by": "Learn German With Falk", "level": "Beginner", "minutes": 5, "youtube": "Uzlgcek-86M" },
+      { "kind": "audiobook", "title": "Die Erbsenprobe", "by": "Brüder Grimm · LibriVox", "level": "Beginner", "minutes": 5, "audio": "https://archive.org/download/grimm_maerchen_1_librivox/grimm_114_erbsenprobe_64kb.mp3", "archive": "grimm_maerchen_1_librivox" },
+      { "kind": "audiobook", "title": "Auf der Galerie", "by": "Franz Kafka · LibriVox", "level": "Advanced", "minutes": 3, "audio": "https://archive.org/download/kafka_galerie_librivox/auf_der_galerie_kafka_64kb.mp3", "archive": "kafka_galerie_librivox" },
+      { "kind": "audiobook", "title": "Alice im Wunderland · Der Thränenpfuhl", "by": "Lewis Carroll · LibriVox", "level": "Intermediate", "minutes": 11, "audio": "https://archive.org/download/alices_abenteuer_0911/alicesabenteuer_02_carroll_64kb.mp3", "archive": "alices_abenteuer_0911" },
+      { "kind": "music", "title": "Chöre", "by": "Mark Forster", "level": "Intermediate", "minutes": 4, "youtube": "Cy58BTi-vCQ" }
+    ],
+    "pt": [
+      { "kind": "video", "title": "Basic Portuguese: your first lesson", "by": "Portuguese With Carla", "level": "Beginner", "minutes": 13, "youtube": "GovdKElUX5k" },
+      { "kind": "video", "title": "What is typical Brazilian?", "by": "Easy Portuguese", "level": "Beginner", "minutes": 6, "youtube": "HWusYk1PGYY" },
+      { "kind": "video", "title": "Brazilians talk about their daily routines", "by": "Easy Portuguese", "level": "Intermediate", "minutes": 11, "youtube": "3RncX6cLYvI" },
+      { "kind": "video", "title": "25 phrases Brazilians use every day", "by": "Speaking Brazilian", "level": "Beginner", "minutes": 8, "youtube": "LEovfST_5BU" },
+      { "kind": "podcast", "title": "Podcast 4 · At the hotel reception", "by": "Portuguese With Carla", "level": "Beginner", "minutes": 28, "youtube": "DgpmOwnQqL8" },
+      { "kind": "podcast", "title": "Podcast 5 · In the hotel room", "by": "Portuguese With Carla", "level": "Beginner", "minutes": 33, "youtube": "3s8KhHPw0To" },
+      { "kind": "audiobook", "title": "A filha do patrão", "by": "Contos brasileiros · LibriVox", "level": "Intermediate", "minutes": 8, "audio": "https://archive.org/download/contos_brasileiros_0807_librivox/contos_brasileiros_01_64kb.mp3", "archive": "contos_brasileiros_0807_librivox" },
+      { "kind": "audiobook", "title": "Casa Velha · Capítulo II", "by": "Machado de Assis · LibriVox", "level": "Advanced", "minutes": 6, "audio": "https://archive.org/download/casavelha_1504_librivox/casavelha_02_assis_64kb.mp3", "archive": "casavelha_1504_librivox" },
+      { "kind": "music", "title": "Águas de Março", "by": "Tom Jobim", "level": "Intermediate", "minutes": 4, "youtube": "g2P_OupxkB8" },
+      { "kind": "music", "title": "Ainda Bem", "by": "Marisa Monte", "level": "Beginner", "minutes": 4, "youtube": "t7M89YJAPhM" }
+    ],
+    "en": [
+      { "kind": "video", "title": "What are you doing today?", "by": "Easy English", "level": "Beginner", "minutes": 4, "youtube": "G2xWg2ckKHI" },
+      { "kind": "video", "title": "What language do you speak?", "by": "Easy English", "level": "Beginner", "minutes": 4, "youtube": "RpIQnLllZx0" },
+      { "kind": "video", "title": "Why do we dream?", "by": "TED-Ed", "level": "Intermediate", "minutes": 6, "youtube": "2W85Dwxx218" },
+      { "kind": "video", "title": "Which is stronger: glue or tape?", "by": "TED-Ed", "level": "Advanced", "minutes": 5, "youtube": "HHuTrcXNxOk" },
+      { "kind": "podcast", "title": "The benefits of doing nothing", "by": "BBC Learning English · 6 Minute English", "level": "Intermediate", "minutes": 6, "youtube": "Y681hXWwhQY" },
+      { "kind": "podcast", "title": "Scared to speak English?", "by": "BBC Learning English · 6 Minute English", "level": "Beginner", "minutes": 7, "youtube": "YAsDeXcYyTg" },
+      { "kind": "audiobook", "title": "Alice in Wonderland · Down the rabbit-hole", "by": "Lewis Carroll · LibriVox", "level": "Intermediate", "minutes": 11, "audio": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3", "archive": "alice_in_wonderland_librivox" },
+      { "kind": "audiobook", "title": "Alice in Wonderland · The pool of tears", "by": "Lewis Carroll · LibriVox", "level": "Intermediate", "minutes": 12, "audio": "https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_02_64kb.mp3", "archive": "alice_in_wonderland_librivox" },
+      { "kind": "music", "title": "Perfect", "by": "Ed Sheeran", "level": "Beginner", "minutes": 5, "youtube": "2Vv-BfVoq4g" }
+    ]
+  }
+}

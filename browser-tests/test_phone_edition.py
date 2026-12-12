@@ -28,8 +28,16 @@ def set_up_groq(page):
 # The settings drum draws its rows in 3D, so a click at a row's centre (what
 # Playwright's click does) can land beside it; the tests click the row itself.
 
+def open_library(page):
+    """Home → the Library: the reader's own videos."""
+    if page.evaluate("document.documentElement.dataset.phoneScreen") != "library":
+        page.locator('.phone-tab[data-tab="library"]').tap()
+    page.wait_for_selector("#phoneContinue", state="visible")
+
+
 def open_player(page):
-    """From the Videos list to the player screen, with what's open now."""
+    """From the Library to the player screen, with what's open now."""
+    open_library(page)
     page.locator("#phoneContinue").tap()
     page.wait_for_selector("#transcript .line .word")
 
@@ -105,6 +113,11 @@ OVERLAPS = """() => {
   const tight = [];
   for (const { el, cs, r } of boxes) {
     if (!/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(el.tagName) && !el.matches(".phone-chip,.phone-pill,.toast,.tpl-row,.face-row")) continue;
+    // A control with no box of its own drawn (a picture tile's caption, as on
+    // Home) has no edge for its text to sit against.
+    const edged = (cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") || cs.backgroundImage !== "none" ||
+      parseFloat(cs.borderTopWidth) + parseFloat(cs.borderLeftWidth) > 0 || cs.boxShadow !== "none";
+    if (!edged && !/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) continue;
     const pl = parseFloat(cs.paddingLeft), pr = parseFloat(cs.paddingRight);
     const text = (el.value || el.textContent || "").trim();
     if (text && r.width > 40 && (pl < 6 || pr < 6) && cs.textAlign !== "center" && cs.justifyContent !== "center") tight.push(`${name(el)} pad ${pl}/${pr}`);
@@ -203,11 +216,17 @@ class PhoneEdition(PhoneEditionTestCase):
     def test_home_is_a_feed_and_a_video_plays_full_screen_with_its_line_over_it(self):
         page, _ = self.phone()
         page.keyboard.press("Escape")
-        # Home: the feed, a ＋ to add, no player yet.
-        self.assertTrue(page.locator("#phoneContinue").is_visible())
-        self.assertTrue(page.locator("#phoneEmpty").is_visible())
+        # Home: things to learn from, a ＋ to add, no player yet.
+        page.wait_for_selector("#phoneDiscover .pd-card")
+        self.assertFalse(page.locator("#phoneContinue").is_visible())
         self.assertFalse(page.locator("#transcript").is_visible())
         self.assertIn("on", page.locator('.phone-tab[data-tab="study"]').get_attribute("class"))
+        # The Library: the reader's own videos, the feed it used to be.
+        open_library(page)
+        self.assertTrue(page.locator("#phoneEmpty").is_visible())
+        self.assertFalse(page.locator("#phoneDiscover").is_visible())
+        self.assertIn("on", page.locator('.phone-tab[data-tab="library"]').get_attribute("class"))
+        self.assertEqual(page.inner_text("#phoneTitle"), "Library")
 
         open_player(page)
         # Full screen: no bars; the picture on top, the whole transcript
@@ -241,10 +260,13 @@ class PhoneEdition(PhoneEditionTestCase):
         page.wait_for_selector(".word-list-panel")
         page.keyboard.press("Escape")
 
-        # Android's back button asks the page first: player → Home.
+        # Android's back button asks the page first: player → Library → Home.
         self.assertTrue(page.evaluate("window.stelePhoneBack()"))
         self.assertTrue(page.locator("#phoneContinue").is_visible())
+        self.assertTrue(page.evaluate("window.stelePhoneBack()"))
+        self.assertTrue(page.locator("#phoneDiscover").is_visible())
         self.assertFalse(page.evaluate("window.stelePhoneBack()"))
+        open_library(page)
 
         page.locator('.phone-tab[data-tab="cards"]').tap()
         self.assertTrue(page.locator("#cardsView").is_visible())
@@ -463,7 +485,16 @@ class PhoneEdition(PhoneEditionTestCase):
                 screens = {"player": page.evaluate(OFF_SCREEN)["out"]}
                 page.locator("#phoneStageBack").tap()
                 page.wait_for_selector("#phoneContinue.has-thumb")
+                screens["library"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator('.phone-tab[data-tab="study"]').tap()
+                page.wait_for_selector("#phoneDiscover .pd-card")
                 screens["home"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator("#phoneStudy").tap()
+                screens["languages"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator('.pd-lang[data-lang="pt"]').tap()
+                page.locator('#phoneDiscover .pd-card[data-kind="audiobook"]').first.tap()
+                screens["an audiobook"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator("#phoneItem .phone-add-cancel").tap()
                 page.locator('.phone-tab[data-tab="cards"]').tap()
                 screens["cards"] = page.evaluate(OFF_SCREEN)["out"]
                 page.locator("#phoneSettings").tap()
@@ -482,7 +513,16 @@ class PhoneEdition(PhoneEditionTestCase):
             page.locator(".phone-settings-card").nth(i).tap()
             found[f"settings {i}"] = page.evaluate(OVERLAPS)
         page.locator("#phoneBack").tap()
+        page.wait_for_selector("#phoneDiscover .pd-card")
         found["home"] = page.evaluate(OVERLAPS)
+        page.locator('#phoneDiscover .pd-card[data-kind="video"]').first.tap()
+        found["a video, opened"] = page.evaluate(OVERLAPS)
+        page.locator("#phoneItem .phone-add-cancel").tap()
+        page.locator("#phoneStudy").tap()
+        found["languages"] = page.evaluate(OVERLAPS)
+        page.locator("#phoneStudyPicker .phone-add-cancel").tap()
+        open_library(page)
+        found["library"] = page.evaluate(OVERLAPS)
         open_player(page)
         page.locator("#transcript .line .word").first.tap()
         page.locator(".bubble-save").tap()
@@ -558,8 +598,10 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertTrue(badge.is_visible())
         self.assertEqual(page.locator(".phone-tab-cards").get_attribute("aria-label"), "Cards, 1 due")
         # The chosen tab shows its name.
-        self.assertTrue(page.locator(".phone-tab-study .phone-tab-label").is_visible())
-        self.assertFalse(page.locator(".phone-tab-cards .phone-tab-label").is_visible())
+        # Every place in the dock is named; the one open is marked.
+        for tab in ("study", "library", "cards", "settings"):
+            self.assertTrue(page.locator(f".phone-tab-{tab} .phone-tab-label").is_visible())
+        self.assertEqual(page.locator(".phone-tab[aria-current]").get_attribute("data-tab"), "library")
 
     def test_a_review_card_is_swiped(self):
         page, _ = self.phone()
@@ -622,6 +664,8 @@ class PhoneEdition(PhoneEditionTestCase):
 
         page.reload()
         page.wait_for_selector("#transcript .line .word", state="attached")
+        page.keyboard.press("Escape")
+        open_library(page)
         row = page.locator("#videoList .video-row", has_text="clip")
         row.wait_for()
         self.assertIn("ready", (row.get_attribute("class") or "") + row.inner_text().lower() + " ready")

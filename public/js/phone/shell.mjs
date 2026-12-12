@@ -1,6 +1,7 @@
 // The phone edition's frame (and so the Android app's): the look chosen for
-// it, "design C — Immersive". Home is a feed of big video cards with a yellow
-// ＋ in the bar to add one; a video plays full screen with its line written
+// it, "design C — Immersive". Home is things to learn from in the language
+// studied (discover.mjs); the Library is a feed of the reader's own videos,
+// with a yellow ＋ in the bar to add one; a video plays full screen with its line written
 // big over the picture, words tapped right there; swipe up or down for the
 // next or previous line, and the buttons down the side replay the line, slow
 // or speed it (½× steps), hide the pinyin, save it, or list its new words.
@@ -8,7 +9,7 @@
 // scroll away stops following and pauses, and ▶ then starts from the line
 // scrolled to. Reviews take a swipe:
 // left Forgot, right Got it. phone.css draws it; this module adds the few
-// elements it needs and keeps <html data-phone-screen="library|player"> and
+// elements it needs and keeps <html data-phone-screen="discover|library|player"> and
 // the tabs in step with the app.
 //
 // Nothing here replaces the app's own controls. The tabs press the hidden
@@ -20,6 +21,8 @@
 
 import { state } from "../state.mjs";
 import { createThumbs } from "./thumbs.mjs";
+import { setupDiscover } from "./discover.mjs";
+import { LANGUAGES } from "../languages.mjs";
 
 // Playback speed, in the half steps the Slow and Fast buttons take.
 export const SPEEDS = [0.5, 1, 1.5, 2];
@@ -33,6 +36,7 @@ const speedLabel = (rate) => `${String(rate).replace(/^0\./, ".")}×`;
 const svg = (body) => `<svg viewBox="0 0 24 24" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   home: svg('<path d="M4 11l8-6.5 8 6.5"/><path d="M6.5 9.5V19h11V9.5"/>'),
+  library: svg('<rect x="3.5" y="4.5" width="17" height="11" rx="2"/><path d="M10.5 7.5v5l4-2.5z"/><path d="M5 19h14"/>'),
   add: svg('<path d="M12 5v14M5 12h14"/>'),
   cards: svg('<rect x="6" y="4" width="12" height="16" rx="2.5"/><path d="M3.5 7.5v10A2.5 2.5 0 0 0 6 20"/>'),
   settings: svg('<path d="M18.88 9.87L21.36 10.39L21.36 13.61L18.88 14.13L18.37 15.36L19.76 17.48L17.48 19.76L15.36 18.37L14.13 18.88L13.61 21.36L10.39 21.36L9.87 18.88L8.64 18.37L6.52 19.76L4.24 17.48L5.63 15.36L5.12 14.13L2.64 13.61L2.64 10.39L5.12 9.87L5.63 8.64L4.24 6.52L6.52 4.24L8.64 5.63L9.87 5.12L10.39 2.64L13.61 2.64L14.13 5.12L15.36 5.63L17.48 4.24L19.76 6.52L18.37 8.64Z"/><circle cx="12" cy="12" r="3"/>'),
@@ -71,7 +75,12 @@ export function setupPhoneShell(doc = globalThis.document) {
   const topbar = $(".topbar");
   if (!topbar || root.dataset.phoneShell) return null;
   root.dataset.phoneShell = "on";
-  root.dataset.phoneScreen = "library";
+  // Home is "discover" (things to learn from, discover.mjs); "library" is
+  // the reader's own videos; "player" a video full screen.
+  root.dataset.phoneScreen = "discover";
+  // Where the player goes back to: the screen it was opened from, and the
+  // Library for anything just added (it is there now).
+  let lastHome = "discover";
   const video = $("#video");
 
   // ── Top bar (Home, Cards, Settings): back, title, languages, ⚙.
@@ -82,15 +91,14 @@ export function setupPhoneShell(doc = globalThis.document) {
   mark.innerHTML = $(".brand-mark")?.innerHTML || "";
   const heading = el(doc, "div", { class: "phone-heading" }, mark, el(doc, "div", { class: "phone-heading-text" }, title, titleSub));
   const langs = el(doc, "button", { id: "phoneLangs", class: "phone-chip", type: "button", "aria-expanded": "false", title: "Languages" });
-  const gear = el(doc, "button", { id: "phoneSettings", class: "phone-icon", type: "button", "aria-label": "Settings" });
-  gear.innerHTML = ICONS.settings;
   topbar.prepend(back, heading);
-  topbar.append(langs, gear);
+  topbar.append(langs);
 
-  // ── Bottom bar: Home, a big ＋, Cards.
+  // ── Bottom bar: Home, Library, a big ＋, Cards, Settings.
   const nav = el(doc, "nav", { class: "phone-nav", "aria-label": "Main views" });
-  for (const [tab, label] of [["study", "Home"], ["add", "Add a video"], ["cards", "Cards"]]) {
+  for (const [tab, label] of [["study", "Home"], ["library", "Library"], ["add", "Add a video"], ["cards", "Cards"], ["settings", "Settings"]]) {
     const button = el(doc, "button", { type: "button", class: `phone-tab phone-tab-${tab}`, "data-tab": tab, "aria-label": label });
+    if (tab === "settings") button.id = "phoneSettings";
     button.innerHTML = ICONS[tab === "study" ? "home" : tab];
     if (tab !== "add") button.append(el(doc, "span", { class: "phone-tab-label", "aria-hidden": "true" }, label));
     nav.append(button);
@@ -138,6 +146,21 @@ export function setupPhoneShell(doc = globalThis.document) {
   const head = $("#videoListHead");
   head?.parentNode.insertBefore(resume, head);
   head?.parentNode.insertBefore(empty, head);
+
+  // ── Home: things to learn from, in the language chosen from the badge.
+  const discover = setupDiscover(doc, root, {
+    languages: Object.fromEntries(LANGUAGES.map((l) => [l.code, l.name])),
+    fallback: () => state.learningLang,
+    sources: () => state.sources || [],
+    linked: () => root.dataset.linked === "yes",
+    openSource,
+    learnFile,
+    importLink,
+    linkComputer: () => openSettingsPage("computer"),
+    changed: () => render(),
+  });
+  topbar.insertBefore(discover.badge, langs);
+  $("#studyView .workspace")?.prepend(discover.home);
 
   // ── The player: a bar over the top, buttons down the side, progress along the bottom.
   const stage = el(doc, "div", { class: "phone-stage" });
@@ -187,12 +210,20 @@ export function setupPhoneShell(doc = globalThis.document) {
     syncSettingsCards();
     const view = currentView();
     root.dataset.phoneView = view;
-    for (const tab of nav.children) tab.classList.toggle("on", tab.dataset.tab === view);
-    title.textContent = view === "cards" ? "Cards" : view === "settings" ? "Settings" : "Stele";
+    const screen = root.dataset.phoneScreen;
+    const inLibrary = view === "study" && (screen === "library" || (screen === "player" && lastHome === "library"));
+    const onTab = view === "study" ? (inLibrary ? "library" : "study") : view;
+    for (const tab of nav.children) {
+      tab.classList.toggle("on", tab.dataset.tab === onTab);
+      if (tab.dataset.tab !== "add") tab.toggleAttribute("aria-current", tab.dataset.tab === onTab);
+    }
+    title.textContent = view === "cards" ? "Cards" : view === "settings" ? "Settings" : inLibrary ? "Library" : "Stele";
     const ready = (state.sources || []).filter((s) => s.status === "ready").length;
     const dueNow = Number($("#reviewDue")?.textContent) || 0;
+    const studying = LANGUAGES.find((l) => l.code === discover.study)?.name || "";
     titleSub.textContent =
-      view === "cards" ? (dueNow ? `${dueNow} to review` : (state.cards || []).length ? "All caught up" : "No cards yet") : view === "settings" ? "" : ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Learn from any video";
+      view === "cards" ? (dueNow ? `${dueNow} to review` : (state.cards || []).length ? "All caught up" : "No cards yet") : view === "settings" ? "" : inLibrary ? (ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Your videos") : studying ? `Learning ${studying}` : "";
+    discover.refresh();
     stageBack.innerHTML = `${ICONS.home}<span></span>`;
     stageBack.querySelector("span").textContent = currentTitle();
     const lines = state.subtitles?.length || 0;
@@ -226,6 +257,8 @@ export function setupPhoneShell(doc = globalThis.document) {
   // a video in front of Home). Instant where the browser has no view
   // transitions or the phone asks for less motion.
   const ORDER = { study: 0, cards: 1, settings: 2 };
+  // Home and Library are two screens of one view: Library lies right of Home.
+  const SCREEN_ORDER = { discover: 0, library: 1 };
   const calm = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   function animate(direction, change) {
     if (!doc.startViewTransition || calm()) return change();
@@ -246,17 +279,28 @@ export function setupPhoneShell(doc = globalThis.document) {
     animate(motion || ((ORDER[view] ?? 0) > (ORDER[from] ?? 0) ? "forward" : "back"), run);
   }
   function setScreen(screen) {
-    if (root.dataset.phoneScreen === screen) return render();
-    animate(screen === "player" ? "forward" : "home", () => showScreen(screen));
+    const from = root.dataset.phoneScreen;
+    if (from === screen) return render();
+    const motion =
+      screen === "player" ? "forward" : from === "player" ? "home" : (SCREEN_ORDER[screen] ?? 0) > (SCREEN_ORDER[from] ?? 0) ? "forward" : "back";
+    animate(motion, () => showScreen(screen));
   }
 
   function showScreen(screen) {
     if (root.dataset.phoneScreen !== screen) {
       root.dataset.phoneScreen = screen;
-      if (screen === "library") video?.pause?.();
+      if (screen !== "player") {
+        lastHome = screen;
+        video?.pause?.();
+      }
       globalThis.scrollTo?.(0, 0);
     }
     render();
+  }
+  // Home or Library, from wherever the reader is.
+  function goHome(screen, motion) {
+    if (currentView() === "study") return setScreen(screen);
+    go("study", () => showScreen(screen), motion);
   }
 
   function setLangs(open) {
@@ -285,9 +329,8 @@ export function setupPhoneShell(doc = globalThis.document) {
   doc.addEventListener("pointerdown", () => delete root.dataset.keys, true);
 
   // ── Bars.
-  back.addEventListener("click", () => go("study", null, "home"));
+  back.addEventListener("click", () => goHome(lastHome, "home"));
   langs.addEventListener("click", () => setLangs(root.dataset.phoneLangs !== "open"));
-  gear.addEventListener("click", () => go("settings"));
   resume.addEventListener("click", () => setScreen("player"));
   nav.addEventListener("click", (event) => {
     const button = event.target.closest(".phone-tab");
@@ -295,8 +338,12 @@ export function setupPhoneShell(doc = globalThis.document) {
     if (!tab) return;
     bounce(button);
     if (tab === "add") return openAdd();
-    if (tab === "study" && currentView() === "study") return setScreen("library");
-    go(tab, tab === "study" ? () => showScreen("library") : null);
+    if (tab === "study") {
+      if (currentView() === "study" && root.dataset.phoneScreen === "discover") return globalThis.scrollTo?.({ top: 0, behavior: calm() ? "auto" : "smooth" });
+      return goHome("discover");
+    }
+    if (tab === "library") return goHome("library");
+    go(tab);
   });
 
   // ── The ＋ sheet.
@@ -358,7 +405,7 @@ export function setupPhoneShell(doc = globalThis.document) {
       }
       closeAdd();
       videoLayout();
-      go("study", () => showScreen("library"), "home");
+      goHome("library", "home");
       const box = $("#sourceUrl");
       // A link already copied goes straight in.
       const copied = await globalThis.navigator?.clipboard?.readText?.().catch(() => "");
@@ -404,8 +451,43 @@ export function setupPhoneShell(doc = globalThis.document) {
     const file = event.target.files?.[0];
     if (!file) return;
     chosenFile = file.name || "Picture";
+    lastHome = "library";
     setScreen("player");
   });
+  // ── What Home's "Learn" does (discover.mjs).
+  // A recording downloaded to the phone goes in as a chosen file would, and
+  // is sent straight to be transcribed (Groq's key is asked for first when
+  // there's none).
+  function learnFile(file) {
+    const input = $("#videoInput");
+    if (!input) return;
+    videoLayout();
+    try {
+      const files = new DataTransfer();
+      files.items.add(file);
+      input.files = files.files;
+    } catch {
+      return;
+    }
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    $("#transcribeFile")?.click();
+  }
+  // A YouTube video, through the linked computer: the link box's own path.
+  function importLink(url) {
+    videoLayout();
+    goHome("library");
+    const box = $("#sourceUrl");
+    if (!box) return;
+    box.value = url;
+    $("#queueUrl")?.click();
+  }
+  // Something already in the Library: open it, or show it importing.
+  function openSource(source) {
+    goHome("library");
+    const row = doc.querySelector(`#videoList .video-row[data-id="${CSS.escape(source.id)}"]`);
+    if (source.status === "ready" && row) return row.click();
+    row?.scrollIntoView?.({ block: "center" });
+  }
   function openSettingsPage(id) {
     go("settings", null);
     requestAnimationFrame(() => {
@@ -425,7 +507,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   video?.addEventListener("loadstart", videoLayout);
 
   // ── Player.
-  stageBack.addEventListener("click", () => setScreen("library"));
+  stageBack.addEventListener("click", () => setScreen(lastHome));
   subsToggle.addEventListener("click", () => {
     const off = root.dataset.phoneTranslation !== "off";
     root.dataset.phoneTranslation = off ? "off" : "";
@@ -611,6 +693,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   });
   $("#videoInput")?.addEventListener("change", (event) => {
     chosenFile = event.target.files?.[0]?.name || "";
+    lastHome = "library";
     setScreen("player");
   });
   $("#videoList")?.addEventListener("click", (event) => {
@@ -754,9 +837,11 @@ export function setupPhoneShell(doc = globalThis.document) {
   // The Android back button (android.js) comes here once nothing is open.
   globalThis.stelePhoneBack = () => {
     if (closeAdd()) return true;
+    if (discover.back()) return true;
     if (root.dataset.phoneLangs === "open") return setLangs(false), true;
-    if (currentView() === "study" && root.dataset.phoneScreen === "player") return setScreen("library"), true;
-    if (currentView() !== "study") return go("study", null, "home"), true;
+    if (currentView() === "study" && root.dataset.phoneScreen === "player") return setScreen(lastHome), true;
+    if (currentView() === "study" && root.dataset.phoneScreen === "library") return setScreen("discover"), true;
+    if (currentView() !== "study") return goHome(lastHome, "home"), true;
     return false;
   };
   return { setScreen, render };

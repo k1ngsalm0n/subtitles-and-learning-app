@@ -1140,9 +1140,23 @@ test_phone_edition.py` drives it with a fake Groq.
 **The phone's look** (the phone edition and so the Android app): `public/phone.css`, which only the
 phone build links, and `public/js/phone/shell.mjs`, started by boot.mjs —
 "design C, Immersive", the reader's pick of four mockups (after trying A).
-Home is a feed of big video cards above a floating dock (Home, a raised ＋,
-Cards with the number due; Settings is the ⚙ up top, a card per page, and
-screens turn over like a flashcard); a video plays full screen
+Home is **things to learn from** (`phone/discover.mjs`,
+`<html data-phone-screen="discover">`): videos, podcasts, audiobooks and music
+for the language being studied, from `public/data/discover.json` (a row per
+kind, chips for kind and level). A LibriVox audiobook is downloaded by the
+phone itself — archive.org sends CORS headers — and goes in through
+`#videoInput` and Transcribe like a chosen file, so it needs no computer; a
+YouTube video goes to the linked computer through the link box, and
+unlinked, the sheet says how to link one. `node scripts/check-discover.mjs`
+checks every item is still there (oEmbed for videos, a CORS range request for
+recordings). The badge in the top bar (`#phoneStudy`) is the language
+studied (`stele.phone.study`); choosing one also tints the app lightly in that
+language's flag colours (`--study-*` on `<html>`: a wash behind the top bar,
+a stripe, the greeting card — never the reader's accent). The reader's own
+videos are the **Library** screen (`data-phone-screen="library"`, the feed
+Home used to be), and the player goes back to it for anything just added.
+The dock is Home, Library, a raised ＋, Cards with the number due, and
+Settings (a card per page); screens turn over like a flashcard; a video plays full screen
 (`<html data-phone-screen="player">`, no bars): the picture on top and the
 whole transcript under it, scrolling (`#transcript` is the scroll box, so
 ui.mjs's following, its pause on a hand scroll, word taps, the karaoke sweep

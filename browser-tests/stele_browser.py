@@ -30,6 +30,24 @@ LOOKUP = {
 }
 
 
+def _png():
+    """A tiny real PNG: a picture for Home's cards."""
+    import struct
+    import zlib
+
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\x00" + b"\x80\x40\x20" * 16 for _ in range(9))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 16, 9, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+TINY_PNG = _png()
+CLIP_BYTES = (Path(__file__).parent / "fixtures" / "clip.mp4").read_bytes()
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
@@ -171,9 +189,16 @@ class PhoneEditionTestCase(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(errors, [], "uncaught errors in the page"))
         page.on("request", groq.saw)
         context.route("https://api.groq.com/**", groq.answer)
+        # Home's pictures and recordings (public/data/discover.json) come
+        # from YouTube and archive.org: answered here, so no test needs the
+        # network. A recording is the test clip.
+        context.route("https://i.ytimg.com/**", lambda r: r.fulfill(status=200, content_type="image/png", body=TINY_PNG))
+        context.route("https://archive.org/services/img/**", lambda r: r.fulfill(status=200, content_type="image/png", body=TINY_PNG))
+        context.route("https://archive.org/download/**", lambda r: r.fulfill(
+            status=200, content_type="audio/mpeg", body=CLIP_BYTES, headers={"Access-Control-Allow-Origin": "*"}))
         page.goto(self.url + hash)
-        # The Videos tab opens on the list; the transcript is on the player
-        # screen behind "Continue" (open_player).
+        # Home opens on things to learn from; the transcript is on the
+        # player screen, behind the Library's "Continue" (open_player).
         page.wait_for_selector("#transcript .line .word", state="attached")
         return page, groq
 
