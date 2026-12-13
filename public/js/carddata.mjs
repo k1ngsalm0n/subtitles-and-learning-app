@@ -5,6 +5,7 @@
 
 import { START_EASE } from "./scheduler.mjs";
 import { hasHan } from "./strokes.mjs";
+import { scriptLanguage } from "./languages.mjs";
 
 export const DEFAULT_DECK_ID = "default";
 
@@ -461,6 +462,8 @@ export function createCard(values, template, deckId) {
     examplePinyin: (values.examplePinyin || "").trim(),
     exampleTranslation: (values.exampleTranslation || "").trim(),
     sourceId: values.sourceId || null,
+    // The language the word is in, so Cards can show one language at a time.
+    language: values.language || "",
     sourceTime: Number.isFinite(values.sourceTime) ? values.sourceTime : null,
     // Where the line ends; the line's span, beside sourceTime.
     sourceEnd: Number.isFinite(values.sourceEnd) ? values.sourceEnd : null,
@@ -474,6 +477,25 @@ export function createCard(values, template, deckId) {
     createdAt: Date.now(),
   };
   return syncFlattened(card);
+}
+
+// The language a card's word is in: what it was saved with, else what its
+// writing settles (Han, kana, Hangul…). "" when that can't be told — a
+// Latin-script card from before cards kept their language — and such a card
+// is shown in every language rather than lost.
+export function cardLanguage(card) {
+  if (card?.language) return card.language;
+  return scriptLanguage([card?.word, card?.example].filter(Boolean).join(" "));
+}
+
+// A new card's language: given, else the open video's (`open`), unless the
+// word's writing says otherwise — a Chinese word typed in while a Spanish
+// video is open. Kanji alone reads as Chinese, so a Japanese video keeps its own.
+export function newCardLanguage(values, open = "") {
+  if (values?.language) return values.language;
+  const written = cardLanguage(values);
+  if (written && written !== open && !(written === "zh" && open === "ja")) return written;
+  return open || written;
 }
 
 // ---- Migration --------------------------------------------------------------

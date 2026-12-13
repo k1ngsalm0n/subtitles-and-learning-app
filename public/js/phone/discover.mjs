@@ -435,8 +435,10 @@ export function setupDiscover(doc, root, hooks) {
     .catch(() => ({ languages: {} }))
     .then((data) => {
       catalogue = data;
+      const was = study;
       study = readStudy(storage, catalogue, hooks.fallback?.() || "zh");
       render();
+      if (study !== was) hooks.changed?.(study);
       return catalogue;
     });
 

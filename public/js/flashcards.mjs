@@ -14,6 +14,7 @@ import {
 } from "./state.mjs";
 import {
   createCard,
+  newCardLanguage,
   syncFlattened,
   cardProblem,
   moveById,
@@ -40,7 +41,8 @@ import {
 export function addCard(values) {
   const template = getTemplate(values.templateId) || getDefaultTemplate();
   const deckId = getDeck(values.deckId) ? values.deckId : state.lastDeckId;
-  const card = createCard(values, template, deckId);
+  const language = newCardLanguage(values, state.learningLang);
+  const card = createCard({ ...values, language }, template, deckId);
   if (!card.word && !card.translation) {
     return { error: "The card needs at least a word or a meaning." };
   }
