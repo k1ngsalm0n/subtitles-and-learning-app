@@ -15,7 +15,7 @@ export const ACCENTS = [
     id: "lantern",
     name: "Lantern",
     dark: "#ffb347",
-    light: "#b4610a",
+    light: "#e0560f",
     note: "Amber lamplight on warm brown.",
   },
   {
