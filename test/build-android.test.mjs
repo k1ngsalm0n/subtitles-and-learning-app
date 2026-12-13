@@ -20,10 +20,13 @@ test("android.js goes in ahead of every other script", () => {
   assert.match(addAndroidScript(readFileSync(path.join(ROOT, "public", "index.html"), "utf8")), /<head>\n    <script src="android.js">/);
 });
 
-test("the version code is the commit count, and nothing that isn't one", () => {
-  assert.equal(versionCode("295"), 295);
-  assert.throws(() => versionCode("0"));
-  assert.throws(() => versionCode("abc"));
+test("the version code is the build time in minutes, past every commit-count build", () => {
+  // Builds from branches reached 311 when the code was the commit count.
+  assert.ok(versionCode(Date.UTC(2026, 0, 2)) > 311);
+  assert.equal(versionCode(Date.UTC(2026, 11, 12, 16, 0)), 497_760);
+  assert.ok(versionCode(Date.UTC(2026, 11, 12, 16, 1)) > versionCode(Date.UTC(2026, 11, 12, 16, 0)));
+  assert.ok(versionCode() < 2_100_000_000);
+  assert.throws(() => versionCode(Date.UTC(2025, 0, 1)));
 });
 
 test("the SDK is found from ANDROID_HOME, newest build-tools and platform first", (t) => {

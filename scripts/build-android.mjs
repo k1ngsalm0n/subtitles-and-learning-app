@@ -100,10 +100,14 @@ export function addAndroidScript(html) {
 }
 
 // Every build gets a higher versionCode than the last (Android refuses to
-// "update" to a lower one): the number of commits, which only grows on main.
-export function versionCode(commitCount) {
-  const n = Number(commitCount);
-  if (!Number.isInteger(n) || n < 1) throw new Error(`Not a commit count: ${commitCount}`);
+// "update" to a lower one): the minutes since 2026 began, when it was built.
+// It was the commit count, but a squash merge folds a branch's commits into
+// one, so main built 304 after a branch had built 311 and the phone refused
+// the newer app. Minutes reach Android's ceiling (2,100,000,000) in ~4,000 years.
+const EPOCH = Date.UTC(2026, 0, 1);
+export function versionCode(now = Date.now()) {
+  const n = Math.floor((now - EPOCH) / 60000);
+  if (!Number.isFinite(n) || n < 1000) throw new Error(`Not a build time: ${now}`);
   return n;
 }
 
@@ -155,7 +159,7 @@ export async function buildAndroid({ out = path.join(ROOT, "dist", "stele.apk"),
   JDK = findJdk();
   const tool = (name) => path.join(buildTools, name);
   const pkg = JSON.parse(await readFile(path.join(ROOT, "package.json"), "utf8"));
-  const code = versionCode(run("git", ["rev-list", "--count", "HEAD"], { cwd: ROOT }).trim());
+  const code = versionCode();
 
   const work = await mkdtemp(path.join(os.tmpdir(), "stele-android-"));
   try {
