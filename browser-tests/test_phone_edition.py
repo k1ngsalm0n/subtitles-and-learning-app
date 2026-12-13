@@ -235,24 +235,19 @@ class PhoneEdition(PhoneEditionTestCase):
         self.assertFalse(page.locator(".topbar").is_visible())
         box = page.locator(".media-pane").bounding_box()
         self.assertEqual((box["x"], box["y"], box["width"]), (0, 0, 390))
-        video = page.locator("#video").bounding_box()
+        # The sample lesson has no video: no empty picture box, the
+        # transcript straight under the top pills (test_phone_audio has a
+        # video's picture over it).
+        self.assertEqual(page.evaluate("document.documentElement.dataset.phoneMedia"), "none")
+        self.assertTrue(page.locator("#video").is_hidden())
         pane = page.locator(".transcript-pane").bounding_box()
         side = page.locator(".phone-side").bounding_box()
-        self.assertGreaterEqual(pane["y"], video["y"] + video["height"])
+        self.assertLess(pane["y"], 80)
         self.assertLessEqual(pane["x"] + pane["width"], side["x"] + 1)
         shown = page.evaluate("[...document.querySelectorAll('#transcript .line')].filter(l => l.getClientRects().length).length")
         self.assertEqual(shown, page.evaluate("document.querySelectorAll('#transcript .line').length"))
         self.assertEqual(page.evaluate("getComputedStyle(document.querySelector('#transcript')).overflowY"), "auto")
         self.assertIn("Sample lesson", page.inner_text("#phoneStageBack"))
-        first = page.evaluate("document.querySelector('#transcript .line.active')?.dataset.index ?? null")
-        # Swipe up on the picture: the next line.
-        page.locator("#phoneSide, .phone-side").first.wait_for()
-        y = video["y"] + video["height"] - 20
-        page.mouse.move(150, y)
-        page.mouse.down()
-        page.mouse.move(150, y - 120, steps=4)
-        page.mouse.up()
-        page.wait_for_function(f"document.querySelector('#transcript .line.active')?.dataset.index !== {json.dumps(first)}")
         # Pinyin off and on from the side.
         page.locator('.phone-side-button[data-side="pinyin"]').tap()
         self.assertEqual(page.evaluate("document.documentElement.dataset.phonePinyin"), "off")
@@ -308,7 +303,7 @@ class PhoneEdition(PhoneEditionTestCase):
         # The picture's three lines replace the sample lesson's.
         page.wait_for_function("/頭髮|头发/.test(document.querySelector('#transcript').textContent) && document.querySelectorAll('#transcript .line').length <= 3", timeout=15000)
         # Read by Groq's model that sees, sent shrunk as a JPEG.
-        self.assertEqual(groq.pictures[-1]["model"], "meta-llama/llama-4-scout-17b-16e-instruct")
+        self.assertEqual(groq.pictures[-1]["model"], "qwen/qwen3.8-27b")
         self.assertTrue(groq.pictures[-1]["image"].startswith("data:image/jpeg"))
         # The player shows the picture where the video goes, the lines under
         # it to tap, and none of the playing buttons.

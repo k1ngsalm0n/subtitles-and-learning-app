@@ -1356,3 +1356,41 @@ span.pd-level { color: var(--level); font-weight: 600; }
 }
 .pt-status { min-height: 1.4em; margin: 6px 4px 2px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
 .pt-status:empty { display: none; }
+
+/* ── A recording with no picture (data-phone-media="audio"), or nothing
+   loaded ("none"): no picture area — the transcript starts under the top
+   bar — and, for a recording, a play/pause button at the bottom between the
+   time gone and the whole length. */
+.phone-audio-bar { display: none; }
+:root[data-phone-screen="player"]:is([data-phone-media="audio"], [data-phone-media="none"]) { --picture-h: 0px; }
+:root[data-phone-screen="player"]:is([data-phone-media="audio"], [data-phone-media="none"]) :is(#video, .empty-player, .phone-play-hint) { display: none !important; }
+:root[data-phone-screen="player"][data-phone-media="none"] .phone-progress { display: none; }
+:root[data-phone-screen="player"][data-phone-media="audio"] .transcript-pane { bottom: calc(96px + var(--inset-bottom)); }
+:root[data-phone-screen="player"][data-phone-media="audio"] #transcript { padding-bottom: calc(100dvh - var(--transcript-top) - 96px - 110px); }
+:root[data-phone-screen="player"][data-phone-media="audio"] .phone-audio-bar {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(34px + var(--inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+.phone-audio-time { min-width: 3.2em; color: rgba(255, 255, 255, 0.7); font: 600 12.5px/1 var(--sans); font-variant-numeric: tabular-nums; text-align: center; }
+:root[data-edition="phone"] .phone-audio-play {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+}
+.phone-audio-play svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* With no picture to sit over, a note would cover the spoken line: it
+   rises from just above the play button instead. */
+:root[data-phone-screen="player"][data-phone-view="study"]:is([data-phone-media="audio"], [data-phone-media="none"]) .toast-container { top: auto !important; bottom: calc(100px + var(--inset-bottom)) !important; }

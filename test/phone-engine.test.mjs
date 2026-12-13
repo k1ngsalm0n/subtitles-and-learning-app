@@ -317,13 +317,62 @@ test("what needs a computer says so; voices go to the phone's own", async () => 
   assert.deepEqual(await (await handle("/api/strokes?chars=你")).json(), {});
 });
 
-import { pickVisionModel, forgetVisionModel } from "../public/js/phone/groq.mjs";
+import { pickVisionModel, forgetVisionModel, visionCandidates, refusedPicture } from "../public/js/phone/groq.mjs";
 
 test("a model that sees is picked from the account's own list, best first", () => {
   assert.equal(pickVisionModel(["openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"]), "meta-llama/llama-4-maverick-17b-128e-instruct");
   assert.equal(pickVisionModel(["openai/gpt-oss-120b", "meta-llama/llama-4-scout-17b-16e-instruct"]), "meta-llama/llama-4-scout-17b-16e-instruct");
   assert.equal(pickVisionModel(["qwen/qwen3-vl-32b"]), "qwen/qwen3-vl-32b");
   assert.equal(pickVisionModel(["openai/gpt-oss-120b", "whisper-large-v3-turbo"]), "");
+});
+
+test("after Llama 4 was shut down, the Qwen that sees is found, newest first", () => {
+  // Groq's list at the end of 2026: no Llama 4 at all.
+  const groq2026 = ["openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3-32b", "qwen/qwen3.8-27b", "meta-models/muse-spark-open", "whisper-large-v3-turbo"];
+  assert.equal(pickVisionModel(groq2026), "qwen/qwen3.8-27b");
+  assert.deepEqual(visionCandidates(groq2026), ["qwen/qwen3.8-27b", "meta-models/muse-spark-open"]);
+  // Qwen3 (text only) and anything before 3.5 don't see.
+  assert.deepEqual(visionCandidates(["qwen/qwen3-32b", "qwen/qwen3.2-14b"]), []);
+  assert.deepEqual(visionCandidates(["qwen/qwen3.6-27b", "qwen/qwen3.10-40b", "qwen/qwen3.8-27b"]), ["qwen/qwen3.10-40b", "qwen/qwen3.8-27b", "qwen/qwen3.6-27b"]);
+  // What counts as "this model won't take the picture", not a key or limit.
+  assert.equal(refusedPicture(404), true);
+  assert.equal(refusedPicture(400, '{"error":{"message":"image input is not supported for this model"}}'), true);
+  assert.equal(refusedPicture(403, '{"error":{"message":"model access denied, contact us"}}'), true);
+  assert.equal(refusedPicture(403, '{"error":{"message":"Invalid API Key"}}'), false);
+  assert.equal(refusedPicture(429, "rate limit"), false);
+  assert.equal(refusedPicture(400, '{"error":{"message":"request too large"}}'), false);
+});
+
+test("a model that turns the picture away is skipped for the next, and the one that read it is kept", async () => {
+  forgetVisionModel();
+  const asked = [];
+  const fetchImpl = async (url, init = {}) => {
+    if (url.endsWith("/models")) return Response.json({ data: [{ id: "meta-models/muse-spark-open" }, { id: "qwen/qwen3.8-27b" }, { id: "openai/gpt-oss-120b" }] });
+    const model = JSON.parse(init.body).model;
+    asked.push(model);
+    if (model === "qwen/qwen3.8-27b") return Response.json({ error: { message: "The model `qwen/qwen3.8-27b` has been decommissioned" } }, { status: 400 });
+    return Response.json({ choices: [{ message: { content: JSON.stringify({ lines: [{ text: "頭髮很長" }] }) } }] });
+  };
+  const { handle } = engine({ groq: { fetchImpl }, shrinkImage: async () => "data:image/jpeg;base64,AA" });
+  const picture = () => post(new Blob(["p"], { type: "image/png" }), { "Content-Type": "image/png" });
+  const res = await handle("/api/ocr-image", picture());
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).lines[0].text, "頭髮很長");
+  assert.deepEqual(asked, ["qwen/qwen3.8-27b", "meta-models/muse-spark-open"]);
+  await handle("/api/ocr-image", picture());
+  assert.deepEqual(asked.slice(2), ["meta-models/muse-spark-open"]);
+});
+
+test("every model refusing the picture says so plainly", async () => {
+  forgetVisionModel();
+  const fetchImpl = async (url) =>
+    url.endsWith("/models")
+      ? Response.json({ data: [{ id: "qwen/qwen3.8-27b" }] })
+      : Response.json({ error: { message: "image input is not supported" } }, { status: 400 });
+  const { handle } = engine({ groq: { fetchImpl }, shrinkImage: async () => "data:image/jpeg;base64,AA" });
+  const res = await handle("/api/ocr-image", post(new Blob(["p"], { type: "image/png" }), { "Content-Type": "image/png" }));
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /would read the picture/);
 });
 
 test("a picture on the phone: shrunk, read by Groq's seeing model, answered as the computer's OCR is", async () => {
