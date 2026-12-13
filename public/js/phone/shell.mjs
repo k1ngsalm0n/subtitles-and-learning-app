@@ -47,6 +47,8 @@ const ICONS = {
   computer: svg('<rect x="4.5" y="5" width="15" height="10" rx="1.5"/><path d="M2.5 19h19"/>'),
   replay: svg('<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/>'),
   fast: svg('<path d="M4 7l6 5-6 5z"/><path d="M12 7l6 5-6 5z"/><path d="M20.5 6.5v11"/>'),
+  play: svg('<path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/>'),
+  pause: svg('<path d="M8 5.5v13M16 5.5v13" stroke-width="3.2"/>'),
   slow: svg('<path d="M3 16.5h13.5a3.5 3.5 0 0 0 0-7c-1 0-1.8.3-2.5.9"/><path d="M5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M19.5 9.6l1.6-1.6"/>'),
   pinyin: svg('<path d="M8 5.5h8"/><circle cx="11" cy="14.5" r="4.5"/><path d="M15.5 10v9"/>'),
   save: svg('<path d="M7 4h10v16l-5-3.5L7 20z"/>'),
@@ -186,7 +188,15 @@ export function setupPhoneShell(doc = globalThis.document) {
   }
   const bar = el(doc, "div", { class: "phone-progress", role: "slider", "aria-label": "Position in the video" }, el(doc, "b"));
   const hint = el(doc, "div", { class: "phone-play-hint", "aria-hidden": "true" }, "▶");
-  stage.append(top, side, bar, hint);
+  // A recording with no picture (an audiobook, a podcast): no picture area,
+  // just the transcript, and this to play or pause it, between the time
+  // gone and the whole length.
+  const audioBar = el(doc, "div", { class: "phone-audio-bar" });
+  const audioPlay = el(doc, "button", { id: "phoneAudioPlay", class: "phone-audio-play", type: "button", "aria-label": "Play" });
+  const audioAt = el(doc, "span", { class: "phone-audio-time" }, "0:00");
+  const audioLength = el(doc, "span", { class: "phone-audio-time" }, "0:00");
+  audioBar.append(audioAt, audioPlay, audioLength);
+  stage.append(top, side, bar, hint, audioBar);
   $(".media-pane")?.append(stage);
   if (video) {
     // The bar and a tap on the picture are the controls; the browser's own
@@ -503,9 +513,31 @@ export function setupPhoneShell(doc = globalThis.document) {
     });
   }
   // Pictures and videos share the player: the layout follows what's in it.
+  // A recording with no picture is "audio", nothing loaded at all "none":
+  // either way the transcript has the screen to itself.
   function syncMedia() {
-    root.dataset.phoneMedia = imagesOn() ? "picture" : "video";
+    const src = video?.currentSrc || video?.getAttribute("src");
+    const blank = video && video.readyState >= 1 && !video.videoWidth && !video.videoHeight;
+    root.dataset.phoneMedia = imagesOn() ? "picture" : !src ? "none" : blank ? "audio" : "video";
+    syncAudio();
   }
+  const clock = (t) => {
+    const s = Math.max(0, Math.floor(Number(t) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = String(s % 60).padStart(2, "0");
+    return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  };
+  function syncAudio() {
+    const playing = Boolean(video && !video.paused);
+    audioPlay.innerHTML = playing ? ICONS.pause : ICONS.play;
+    audioPlay.setAttribute("aria-label", playing ? "Pause" : "Play");
+    audioAt.textContent = clock(video?.currentTime);
+    audioLength.textContent = clock(video?.duration);
+  }
+  audioPlay.addEventListener("click", () => key(" "));
+  for (const type of ["loadedmetadata", "emptied", "play", "pause", "durationchange"]) video?.addEventListener(type, syncMedia);
+  video?.addEventListener("timeupdate", syncAudio);
   const imagesButton = $("#imagesMode");
   if (imagesButton) new MutationObserver(syncMedia).observe(imagesButton, { attributes: true, attributeFilter: ["aria-pressed"] });
   syncMedia();

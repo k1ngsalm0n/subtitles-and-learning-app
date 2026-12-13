@@ -239,7 +239,8 @@ class FakeGroq:
             route.fulfill(headers=self._cors(), json=self.heard)
             return
         if request.url.endswith("/models"):
-            ids = ["openai/gpt-oss-120b", "whisper-large-v3-turbo", "meta-llama/llama-4-scout-17b-16e-instruct"]
+            # Groq's list since Llama 4 was shut down (2026): the Qwen that sees.
+            ids = ["openai/gpt-oss-120b", "whisper-large-v3-turbo", "qwen/qwen3-32b", "qwen/qwen3.8-27b"]
             route.fulfill(headers=self._cors(), json={"data": [{"id": i} for i in ids]})
             return
         body = json.loads(request.post_data or "{}")

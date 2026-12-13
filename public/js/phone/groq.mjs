@@ -151,34 +151,58 @@ export async function testKey({ key, model = GROQ.model, ...opts }) {
   return { ok: false, error: await reasonFor(response) };
 }
 
-// ── Pictures. Groq's chat models that see come and go (and a retired one
-// fails as "doesn't know that model"), so the one to use is picked from the
-// account's own model list, best first, once per page.
-const VISION_PREFERENCE = [/llama-4-maverick/i, /llama-4-scout/i, /vision|[-_/]vl\b|-vl-/i];
-let visionChoice = null;
-export function pickVisionModel(ids = []) {
+// ── Pictures. Groq's chat models that see come and go: Llama 4 Maverick
+// was shut down in March 2026 and Scout in July, and pictures stopped
+// being read at all, because nothing else on the list was recognised. So
+// the candidates are picked from the account's own model list, best first —
+// the newest Qwen 3.5-and-later (every one of them sees), then the rest —
+// and a model that turns a picture away is skipped for the next.
+const QWEN = /qwen3\.(\d+)/i;
+const VISION_PREFERENCE = [QWEN, /muse-spark/i, /llama-4-maverick/i, /llama-4-scout/i, /vision|[-_/]vl\b|-vl-/i];
+const qwenVersion = (id) => Number(QWEN.exec(id)?.[1] || 0);
+export function visionCandidates(ids = []) {
+  const out = [];
   for (const rule of VISION_PREFERENCE) {
-    const hit = ids.find((id) => rule.test(id));
-    if (hit) return hit;
+    let hits = ids.filter((id) => rule.test(id) && !out.includes(id));
+    // Qwen 3.5 was the first that sees; the newest is the one to keep.
+    if (rule === QWEN) hits = hits.filter((id) => qwenVersion(id) >= 5).sort((a, b) => qwenVersion(b) - qwenVersion(a));
+    out.push(...hits);
   }
-  return "";
+  return out;
 }
-export async function visionModel({ key, ...opts }) {
-  const { fetchImpl } = { ...defaults, ...opts };
-  if (visionChoice?.key === key) return visionChoice.model;
+export function pickVisionModel(ids = []) {
+  return visionCandidates(ids)[0] || "";
+}
+let visionList = null;
+let visionChoice = null;
+async function visionModels({ key, fetchImpl }) {
+  if (visionList?.key === key) return visionList.models;
   const response = await fetchImpl(`${GROQ.baseUrl}/models`, {
     headers: { Authorization: `Bearer ${key}` },
     signal: AbortSignal.timeout(20_000),
   }).catch(() => null);
   if (!response?.ok) throw new GroqError(await reasonFor(response), response?.status || 0);
   const ids = ((await response.json().catch(() => null))?.data || []).map((m) => m.id).filter(Boolean);
-  const model = pickVisionModel(ids);
-  if (!model) throw new GroqError("Groq has no model that reads pictures on this account right now.");
-  visionChoice = { key, model };
-  return model;
+  const models = visionCandidates(ids);
+  if (!models.length) throw new GroqError("Groq has no model that reads pictures on this account right now.");
+  visionList = { key, models };
+  return models;
+}
+export async function visionModel({ key, ...opts }) {
+  const { fetchImpl } = { ...defaults, ...opts };
+  if (visionChoice?.key === key) return visionChoice.model;
+  return (await visionModels({ key, fetchImpl }))[0];
 }
 export function forgetVisionModel() {
+  visionList = null;
   visionChoice = null;
+}
+// A model that can't take a picture (retired, not on this plan, or no eyes
+// after all), as opposed to the key, a limit or the connection.
+export function refusedPicture(status, said = "") {
+  if (status === 404) return true;
+  if (status === 403) return !/api key|invalid key/i.test(said);
+  return status === 400 && /image|vision|multimodal|modalit|content.*(string|type)|not support|decommission|model/i.test(said);
 }
 
 // The lines of text in a picture (a data: URL), top to bottom, as the
@@ -186,7 +210,6 @@ export function forgetVisionModel() {
 // guesses at where a line sits are too loose to draw.
 export async function readPicture({ key, dataUrl, language = "", patient = true, ...opts }) {
   const { fetchImpl, sleep } = { ...defaults, ...opts };
-  const model = await visionModel({ key, fetchImpl });
   const lang = language ? ` The text is mostly ${language}.` : "";
   const prompt =
     "Read every line of text in this picture, top to bottom, the way it is laid out." +
@@ -194,32 +217,59 @@ export async function readPicture({ key, dataUrl, language = "", patient = true,
     " Copy each line exactly as written: the same characters (never switch Traditional and Simplified Chinese), the same punctuation, no translation, no corrections." +
     " Mark a line \"chrome\": true when it is the interface around the content rather than the content itself: a clock, battery, app or menu names, buttons, like/share counts." +
     ' Answer with JSON only: {"lines":[{"text":"…","chrome":false}]}, or {"lines":[]} when there is no text.';
-  const response = await send(
-    () => [
-      `${GROQ.baseUrl}/chat/completions`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          temperature: 0,
-          messages: [
-            {
-              role: "user",
-              content: [
-                { type: "text", text: prompt },
-                { type: "image_url", image_url: { url: dataUrl } },
-              ],
-            },
-          ],
-        }),
-        signal: AbortSignal.timeout(90_000),
-      },
-    ],
-    { fetchImpl, patient, sleep },
-  );
-  if (response?.status === 404) forgetVisionModel();
-  if (!response?.ok) throw new GroqError(await reasonFor(response), response?.status || 0);
+  const ask = (model) =>
+    send(
+      () => [
+        `${GROQ.baseUrl}/chat/completions`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            temperature: 0,
+            messages: [
+              {
+                role: "user",
+                content: [
+                  { type: "text", text: prompt },
+                  { type: "image_url", image_url: { url: dataUrl } },
+                ],
+              },
+            ],
+          }),
+          signal: AbortSignal.timeout(90_000),
+        },
+      ],
+      { fetchImpl, patient, sleep },
+    );
+  // The model that worked last time, else every candidate in turn.
+  const tried = new Set();
+  let models = visionChoice?.key === key ? [visionChoice.model] : await visionModels({ key, fetchImpl });
+  let response = null;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    tried.add(model);
+    response = await ask(model);
+    if (response?.ok) {
+      visionChoice = { key, model };
+      break;
+    }
+    const said = response ? await response.clone().text().catch(() => "") : "";
+    if (!response || !refusedPicture(response.status, said)) break;
+    // The remembered one stopped working: go through the account's list.
+    if (visionChoice?.model === model) {
+      forgetVisionModel();
+      models = [...models.slice(0, i + 1), ...(await visionModels({ key, fetchImpl })).filter((m) => !tried.has(m))];
+    }
+  }
+  if (!response?.ok) {
+    const said = response ? await response.clone().text().catch(() => "") : "";
+    if (response && refusedPicture(response.status, said)) {
+      forgetVisionModel();
+      throw new GroqError("None of Groq's models on this account would read the picture. Try again later.", response.status);
+    }
+    throw new GroqError(await reasonFor(response), response?.status || 0);
+  }
   const payload = await response.json().catch(() => null);
   const content = jsonText(payload?.choices?.[0]?.message?.content || "");
   let lines;

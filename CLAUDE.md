@@ -1111,7 +1111,10 @@ bidirectional maximum matching; 99.6% of 2,070 characters from the reader's
 videos read as pypinyin does, neutral tones and 一/不 sandhi aside), and
 IndexedDB for saved videos and their files (`store.mjs`), and a Groq model
 that sees for `/api/ocr-image` (`readPicture` in groq.mjs: picked from the
-account's own `/models` list, Llama 4 first, since vision models retire; the
+account's own `/models` list, newest Qwen 3.5+ first, since vision models
+retire — Llama 4, which it used to want, was shut down in 2026 and every
+picture failed with "no model that reads pictures"; a model that turns a
+picture away is now skipped for the next (`visionCandidates`, `refusedPicture`); the
 picture shrunk to 1600 px JPEG first; lines and `chrome` flags, no boxes, so
 nothing is drawn over the picture). The ＋ in the bottom bar opens a sheet:
 a video or audio file, a link, a picture, a photo (`capture`), a copied
@@ -1170,7 +1173,10 @@ into another language (it sets `#translateTo` and presses `#translateButton`,
 so a saved video is updated and keeps it), hides the translation, and offers
 简体/繁體 whenever Chinese is on screen — a Chinese *translation* counts too
 (`translationIsChinese`, `displayTranslation` in zhscript.mjs); Pinyin hides
-for a transcript with no reading; and the
+for a transcript with no reading; a recording with no picture
+(`data-phone-media="audio"`, `videoWidth` 0) or nothing loaded (`"none"`)
+drops the picture area for the transcript and, for a recording, a play/pause
+button between the time gone and the length; and the
 side buttons (Replay, Slow, Fast, Pinyin, Save, Words) go through the same
 keys and buttons as a computer; Slow and Fast step the speed by ½ between
 0.5× and 2× (`stepSpeed`). Pinyin over the picture always takes the dark
