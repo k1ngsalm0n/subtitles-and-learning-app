@@ -1115,8 +1115,15 @@ account's own `/models` list, newest Qwen 3.5+ first, since vision models
 retire — Llama 4, which it used to want, was shut down in 2026 and every
 picture failed with "no model that reads pictures"; a model that turns a
 picture away is now skipped for the next (`visionCandidates`, `refusedPicture`); the
-picture shrunk to 1600 px JPEG first; lines and `chrome` flags, no boxes, so
-nothing is drawn over the picture). The ＋ in the bottom bar opens a sheet:
+picture shrunk to 1600 px JPEG first; lines, `chrome` flags and a box per
+line on Qwen's 0–1000 grid, `pictureBox`). With boxes, the player lays each
+line's translation **over the picture** (`phone/picturetext.mjs`,
+`<html data-phone-picture="translation|original">`): no transcript, the
+picture down to an Original / Translation switch, each block in the colour
+behind the line and of its letters (`blockColours`, read from the picture),
+a little past the model's box (`grow`), the type the biggest that fits; a
+tap shows that line's own words. A reading with no boxes keeps the
+transcript under the picture. The ＋ in the bottom bar opens a sheet:
 a video or audio file, a link, a picture, a photo (`capture`), a copied
 picture; pictures go in through `#imageInput`, so the computer's
 `readImage` does the rest. The reader's own

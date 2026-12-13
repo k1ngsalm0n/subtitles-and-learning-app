@@ -419,8 +419,9 @@ export function createEngine({
       }
     }
 
-    // A picture or screenshot: its lines, as server/ocr.mjs answers, without
-    // boxes (nothing to draw over the picture; the lines are what matter).
+    // A picture or screenshot: its lines, as server/ocr.mjs answers, each
+    // with the model's box for it (no box per character), so the player can
+    // lay the translation over the picture.
     if (p === "/api/ocr-image" && method === "POST") {
       const file = init.body;
       if (!(file instanceof Blob) || !file.size) return json({ error: "Choose a picture." }, 400);
@@ -429,9 +430,10 @@ export function createEngine({
       if (!key) return json({ error: NO_KEY }, 400);
       const code = header(init, "X-Stele-Language");
       try {
-        const dataUrl = await shrinkImage(file);
-        const lines = await readPicture({ key, dataUrl, language: code ? languageName(code) : "", ...groq });
-        return json({ lines: lines.map((line) => ({ ...line, box: null, chars: null })) });
+        const shrunk = await shrinkImage(file);
+        const { dataUrl, width = 0, height = 0 } = typeof shrunk === "string" ? { dataUrl: shrunk } : shrunk;
+        const lines = await readPicture({ key, dataUrl, language: code ? languageName(code) : "", size: { width, height }, ...groq });
+        return json({ lines: lines.map((line) => ({ ...line, box: line.box || null, chars: null })) });
       } catch (error) {
         return json({ error: error instanceof GroqError ? error.message : "Couldn't read that picture." }, error?.status === 429 ? 429 : 502);
       }
@@ -477,5 +479,5 @@ export async function shrinkPicture(blob, max = 1600) {
   canvas.height = h;
   canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
   bitmap.close?.();
-  return canvas.toDataURL("image/jpeg", 0.85);
+  return { dataUrl: canvas.toDataURL("image/jpeg", 0.85), width: w, height: h };
 }

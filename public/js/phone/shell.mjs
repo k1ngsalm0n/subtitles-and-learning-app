@@ -23,6 +23,8 @@ import { state } from "../state.mjs";
 import { createThumbs } from "./thumbs.mjs";
 import { setupDiscover } from "./discover.mjs";
 import { setupTranslation } from "./translation.mjs";
+import { setupPictureText } from "./picturetext.mjs";
+import { displayText, displayTranslation } from "../zhscript.mjs";
 import { LANGUAGES } from "../languages.mjs";
 
 // Playback speed, in the half steps the Slow and Fast buttons take.
@@ -196,8 +198,15 @@ export function setupPhoneShell(doc = globalThis.document) {
   const audioAt = el(doc, "span", { class: "phone-audio-time" }, "0:00");
   const audioLength = el(doc, "span", { class: "phone-audio-time" }, "0:00");
   audioBar.append(audioAt, audioPlay, audioLength);
-  stage.append(top, side, bar, hint, audioBar);
-  $(".media-pane")?.append(stage);
+  // A picture's translation over the picture itself (picturetext.mjs).
+  const pictureText = setupPictureText(doc, root, {
+    state,
+    image: $("#imageView"),
+    display: (line) => displayTranslation(line) || line.translation || "",
+    original: (line) => displayText(line) || line.text,
+  });
+  stage.append(top, side, bar, hint, audioBar, pictureText.switcher);
+  $(".media-pane")?.append(pictureText.layer, stage);
   if (video) {
     // The bar and a tap on the picture are the controls; the browser's own
     // would sit over the subtitles.
@@ -238,6 +247,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     titleSub.textContent =
       view === "cards" ? (dueNow ? `${dueNow} to review` : (state.cards || []).length ? "All caught up" : "No cards yet") : view === "settings" ? "" : inLibrary ? (ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Your videos") : studying ? `Learning ${studying}` : "";
     discover.refresh();
+    pictureText.sync();
     stageBack.innerHTML = `${ICONS.home}<span></span>`;
     stageBack.querySelector("span").textContent = currentTitle();
     const lines = state.subtitles?.length || 0;
@@ -520,6 +530,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     const blank = video && video.readyState >= 1 && !video.videoWidth && !video.videoHeight;
     root.dataset.phoneMedia = imagesOn() ? "picture" : !src ? "none" : blank ? "audio" : "video";
     syncAudio();
+    pictureText?.sync();
   }
   const clock = (t) => {
     const s = Math.max(0, Math.floor(Number(t) || 0));

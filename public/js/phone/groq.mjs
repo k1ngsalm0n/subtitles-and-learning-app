@@ -205,10 +205,30 @@ export function refusedPicture(status, said = "") {
   return status === 400 && /image|vision|multimodal|modalit|content.*(string|type)|not support|decommission|model/i.test(said);
 }
 
+// Where a line sits, as the model gave it, made the computer's OCR box:
+// [x, y, width, height] in fractions of the picture. Asked for as Qwen's own
+// grounding grid (x1, y1, x2, y2 out of 1000); fractions, or pixels of the
+// picture sent when its size is known, are taken too. Anything that isn't a
+// box inside the picture is null, and that line just isn't drawn.
+export function pictureBox(raw, size = null) {
+  if (!Array.isArray(raw) || raw.length !== 4) return null;
+  let n = raw.map(Number);
+  if (!n.every(Number.isFinite)) return null;
+  const top = Math.max(...n);
+  if (top <= 1) n = n.map((v) => v * 1000);
+  else if (top > 1000 && size?.width && size?.height) n = [n[0] / size.width, n[1] / size.height, n[2] / size.width, n[3] / size.height].map((v) => v * 1000);
+  let [x1, y1, x2, y2] = n.map((v) => Math.min(1000, Math.max(0, v)));
+  if (x2 < x1) [x1, x2] = [x2, x1];
+  if (y2 < y1) [y1, y2] = [y2, y1];
+  if (x2 - x1 < 2 || y2 - y1 < 2) return null;
+  const f = (v) => Math.round(v * 10) / 10000;
+  return [f(x1), f(y1), f(x2 - x1), f(y2 - y1)];
+}
+
 // The lines of text in a picture (a data: URL), top to bottom, as the
-// computer's OCR gives them: { text, chrome }. No positions — a chat model's
-// guesses at where a line sits are too loose to draw.
-export async function readPicture({ key, dataUrl, language = "", patient = true, ...opts }) {
+// computer's OCR gives them: { text, chrome, box }. The box is the model's
+// own estimate, good enough to lay a translation over the line it came from.
+export async function readPicture({ key, dataUrl, language = "", size = null, patient = true, ...opts }) {
   const { fetchImpl, sleep } = { ...defaults, ...opts };
   const lang = language ? ` The text is mostly ${language}.` : "";
   const prompt =
@@ -216,7 +236,8 @@ export async function readPicture({ key, dataUrl, language = "", patient = true,
     lang +
     " Copy each line exactly as written: the same characters (never switch Traditional and Simplified Chinese), the same punctuation, no translation, no corrections." +
     " Mark a line \"chrome\": true when it is the interface around the content rather than the content itself: a clock, battery, app or menu names, buttons, like/share counts." +
-    ' Answer with JSON only: {"lines":[{"text":"…","chrome":false}]}, or {"lines":[]} when there is no text.';
+    " Give each line its \"box\": [x1, y1, x2, y2], the tight rectangle around that line's text, in coordinates from 0 to 1000 across the picture's width and down its height." +
+    ' Answer with JSON only: {"lines":[{"text":"…","chrome":false,"box":[x1,y1,x2,y2]}]}, or {"lines":[]} when there is no text.';
   const ask = (model) =>
     send(
       () => [
@@ -281,6 +302,6 @@ export async function readPicture({ key, dataUrl, language = "", patient = true,
   if (!Array.isArray(lines)) throw new GroqError("Groq's answer wasn't the list of lines it was asked for.");
   return lines
     .map((line) => (typeof line === "string" ? { text: line } : line))
-    .map((line) => ({ text: String(line?.text ?? "").trim(), chrome: Boolean(line?.chrome) }))
+    .map((line) => ({ text: String(line?.text ?? "").trim(), chrome: Boolean(line?.chrome), box: pictureBox(line?.box ?? line?.bbox_2d ?? line?.bbox, size) }))
     .filter((line) => line.text);
 }
