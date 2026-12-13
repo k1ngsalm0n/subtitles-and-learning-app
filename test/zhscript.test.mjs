@@ -43,3 +43,16 @@ test("an empty transcript is not Chinese", () => {
 test("kanji-heavy Japanese is accepted, which conversion makes harmless", () => {
   assert.ok(looksChinese("日本語の勉強"));
 });
+
+test("a translation into Chinese counts as Chinese on screen, and is shown in the chosen script", async () => {
+  const { translationIsChinese, displayTranslation } = await import("../public/js/zhscript.mjs");
+  const lines = [
+    { text: "Un águila y una zorra.", translation: "一隻老鷹和一隻狐狸。" },
+    { text: "Eran muy amigas.", translation: "她們是好朋友。" },
+  ];
+  assert.equal(translationIsChinese(lines), true);
+  assert.equal(translationIsChinese([{ text: "Hola", translation: "Hello" }]), false);
+  // Nothing converted yet: shown as it came.
+  assert.equal(displayTranslation(lines[0]), "一隻老鷹和一隻狐狸。");
+  assert.equal(displayTranslation({ text: "x", translation: "" }), "");
+});

@@ -22,6 +22,7 @@
 import { state } from "../state.mjs";
 import { createThumbs } from "./thumbs.mjs";
 import { setupDiscover } from "./discover.mjs";
+import { setupTranslation } from "./translation.mjs";
 import { LANGUAGES } from "../languages.mjs";
 
 // Playback speed, in the half steps the Slow and Fast buttons take.
@@ -165,7 +166,10 @@ export function setupPhoneShell(doc = globalThis.document) {
   // ── The player: a bar over the top, buttons down the side, progress along the bottom.
   const stage = el(doc, "div", { class: "phone-stage" });
   const stageBack = el(doc, "button", { id: "phoneStageBack", class: "phone-pill phone-home-pill", type: "button", "aria-label": "Home: your videos" });
-  const subsToggle = el(doc, "button", { id: "phoneSubs", class: "phone-pill", type: "button", "aria-pressed": "true", title: "Show the translation" }, "中 / EN");
+  // The languages: what it's in, what it's translated into, and a sheet to
+  // change that (translation.mjs).
+  const translation = setupTranslation(doc, root, { languages: LANGUAGES });
+  const subsToggle = translation.pill;
   // 简 / 繁: the transcript's own script switch (#zhScriptToggle, in the
   // toolbar a phone doesn't show), pressed from here.
   const scriptToggle = el(doc, "button", { id: "phoneScript", class: "phone-pill phone-script", type: "button" });
@@ -235,6 +239,8 @@ export function setupPhoneShell(doc = globalThis.document) {
     resume.hidden = !lines;
     paintThumbs();
     syncScript();
+    translation.sync();
+    syncReading();
     empty.hidden = Boolean($("#videoList") && !$("#videoList").hidden);
     const count = Number($("#reviewDue")?.textContent) || 0;
     const shown = count > 99 ? "99+" : String(count);
@@ -508,11 +514,6 @@ export function setupPhoneShell(doc = globalThis.document) {
 
   // ── Player.
   stageBack.addEventListener("click", () => setScreen(lastHome));
-  subsToggle.addEventListener("click", () => {
-    const off = root.dataset.phoneTranslation !== "off";
-    root.dataset.phoneTranslation = off ? "off" : "";
-    subsToggle.setAttribute("aria-pressed", String(!off));
-  });
   side.addEventListener("click", (event) => {
     const action = event.target.closest(".phone-side-button")?.dataset.side;
     // Once from the start of the line. The computer's R loops the line until
@@ -566,6 +567,13 @@ export function setupPhoneShell(doc = globalThis.document) {
     syncScript();
   });
   if (zh) observer0(zh, syncScript);
+
+  // Pinyin is for a transcript that has a reading over it: a Spanish or
+  // German one has none, and the button would do nothing.
+  function syncReading() {
+    const reading = (state.subtitles || []).some((line) => Array.isArray(line.tokens) && line.tokens.some((t) => t?.[1]));
+    sideButtons.pinyin.hidden = !reading && !doc.querySelector("#transcript rt");
+  }
 
   // ── The transcript under the picture scrolls. Scrolling it is reading:
   // ui.mjs stops following and pauses (watchTranscriptScroll), and the line
@@ -838,6 +846,7 @@ export function setupPhoneShell(doc = globalThis.document) {
   globalThis.stelePhoneBack = () => {
     if (closeAdd()) return true;
     if (discover.back()) return true;
+    if (translation.close()) return true;
     if (root.dataset.phoneLangs === "open") return setLangs(false), true;
     if (currentView() === "study" && root.dataset.phoneScreen === "player") return setScreen(lastHome), true;
     if (currentView() === "study" && root.dataset.phoneScreen === "library") return setScreen("discover"), true;

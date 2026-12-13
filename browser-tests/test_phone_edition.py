@@ -483,6 +483,10 @@ class PhoneEdition(PhoneEditionTestCase):
                 page.locator("#transcribeFile").tap()
                 page.wait_for_function("document.querySelector('#transcript').textContent.includes('頭髮')", timeout=20000)
                 screens = {"player": page.evaluate(OFF_SCREEN)["out"]}
+                page.locator("#phoneSubs").tap()
+                page.wait_for_selector("#phoneTranslate:not([hidden])")
+                screens["translation"] = page.evaluate(OFF_SCREEN)["out"]
+                page.locator("#phoneTranslate .phone-add-cancel").tap()
                 page.locator("#phoneStageBack").tap()
                 page.wait_for_selector("#phoneContinue.has-thumb")
                 screens["library"] = page.evaluate(OFF_SCREEN)["out"]
@@ -536,6 +540,10 @@ class PhoneEdition(PhoneEditionTestCase):
         found["template editor"] = page.evaluate(OVERLAPS)
         page.evaluate("document.querySelectorAll('dialog[open]').forEach(d => d.close())")
         page.locator("#modalSave").count()
+        page.locator("#phoneSubs").tap()
+        page.wait_for_selector("#phoneTranslate:not([hidden])")
+        found["translation"] = page.evaluate(OVERLAPS)
+        page.locator("#phoneTranslate .phone-add-cancel").tap()
         page.locator("#phoneStageBack").tap()
         page.locator('.phone-tab[data-tab="cards"]').tap()
         found["cards"] = page.evaluate(OVERLAPS)

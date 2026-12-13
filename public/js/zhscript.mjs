@@ -45,6 +45,20 @@ export function convertedWord(word, script) {
   return cache.get(word)?.[script] ?? word;
 }
 
+// A translation into Chinese (a Spanish video read in Chinese) is Chinese on
+// screen too, and the same switch shows it in either script.
+export function translationIsChinese(lines) {
+  const han = (lines || []).filter((line) => looksChinese(line?.translation)).length;
+  return han > 0 && han >= (lines || []).length / 2;
+}
+
+export function displayTranslation(line) {
+  const text = line?.translation || "";
+  const wanted = state.zhScript;
+  if (!wanted || !looksChinese(text)) return text;
+  return cache.get(text)?.[wanted] ?? text;
+}
+
 function remember(originals, converted, script) {
   originals.forEach((original, index) => {
     const entry = cache.get(original) || {};
@@ -149,6 +163,7 @@ async function fetchRuby(texts) {
 function relevantTexts() {
   return [
     ...state.subtitles.map((line) => line.text),
+    ...state.subtitles.map((line) => line.translation),
     ...state.cards.map((card) => card.word),
     // Known words need their other-script form too, to dim either spelling.
     ...state.knownWords,
@@ -162,7 +177,7 @@ let working = false;
 // when something genuinely isn't cached yet.
 export function refreshScript(els, rerender) {
   if (!els?.zhScriptToggle) return;
-  const chinese = transcriptIsChinese(state.subtitles);
+  const chinese = transcriptIsChinese(state.subtitles) || translationIsChinese(state.subtitles);
   els.zhScriptToggle.hidden = !chinese;
   // Looping needs playback. Nothing to loop in a picture, so the button goes
   // rather than sitting there inert.
