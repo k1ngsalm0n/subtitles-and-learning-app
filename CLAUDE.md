@@ -1163,7 +1163,14 @@ ui.mjs's following, its pause on a hand scroll, word taps, the karaoke sweep
 and the pop-up are the app's own). Scrolled by hand, the line at the top is
 marked `.phone-aim` and ▶ starts from it (shell.mjs wraps `video.play`). A
 tap on the picture plays/pauses, a swipe up/down on it is the next/previous
-line, 简/繁 in the top pills presses the hidden `#zhScriptToggle`, and the
+line, 简/繁 in the top pills presses the hidden `#zhScriptToggle`, the
+language pill beside it (`phone/translation.mjs`) reads the pair in each
+language's own script ("ES → EN", "中 → EN") and opens a sheet that translates
+into another language (it sets `#translateTo` and presses `#translateButton`,
+so a saved video is updated and keeps it), hides the translation, and offers
+简体/繁體 whenever Chinese is on screen — a Chinese *translation* counts too
+(`translationIsChinese`, `displayTranslation` in zhscript.mjs); Pinyin hides
+for a transcript with no reading; and the
 side buttons (Replay, Slow, Fast, Pinyin, Save, Words) go through the same
 keys and buttons as a computer; Slow and Fast step the speed by ½ between
 0.5× and 2× (`stepSpeed`). Pinyin over the picture always takes the dark

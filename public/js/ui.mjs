@@ -36,6 +36,7 @@ import { speakButtonsHtml } from "./speakbuttons.mjs";
 import { fetchLemmas, lemmaLookup } from "./lemmas.mjs";
 import {
   displayText,
+  displayTranslation,
   displayTokens,
   displayWords,
   savedWordForms,
@@ -100,7 +101,7 @@ export function renderTranscript(els) {
         `${line.text} ${line.translation}`.toLowerCase().includes(query),
     )
     .map(({ line, index }) => {
-      const translation = getTranslation(line);
+      const translation = displayTranslation(line) || getTranslation(line);
       // The source text is shown in the reader's chosen Chinese script, and
       // the pronunciation that goes above it is the one computed for those
       // characters — not the one computed for the script it was loaded in.

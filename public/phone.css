@@ -581,7 +581,8 @@
   font-size: 13px;
   font-weight: 600;
 }
-:root[data-phone-translation="off"] #phoneSubs { opacity: 0.55; }
+:root[data-edition="phone"] .phone-lang-pill { flex: none; max-width: none; letter-spacing: 0.02em; }
+:root[data-edition="phone"] .phone-lang-pill.off { opacity: 0.55; text-decoration: line-through; }
 /* Home, in the player: a house and the video's name. */
 :root[data-edition="phone"] .phone-home-pill { display: flex; align-items: center; gap: 8px; padding: 0 14px 0 10px; }
 .phone-home-pill svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -624,6 +625,7 @@
 :root[data-edition="phone"] .phone-side-button[data-side="pinyin"].on i { background: color-mix(in srgb, #2c211b 70%, transparent); color: #fff; }
 :root[data-phone-pinyin="off"] .phone-side-button[data-side="pinyin"] i { opacity: 0.55; }
 :root[data-edition="phone"] .phone-side-button:disabled:not(.on) { opacity: 0.4; }
+:root[data-edition="phone"] .phone-side-button[hidden] { display: none; }
 :root[data-edition="phone"] .phone-side-button span { min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; }
 .phone-progress {
   position: absolute;
@@ -721,15 +723,15 @@
   font: 600 11px/1.4 var(--sans);
   font-variant-numeric: tabular-nums;
 }
-:root[data-phone-screen="player"] #transcript .line .original { font-size: clamp(17px, 4.8vw, 21px); font-weight: 600; line-height: 1.55; color: #fff; }
-:root[data-phone-screen="player"] #transcript .line .translation { margin-top: 2px; font-size: 13.5px; color: rgba(255, 255, 255, 0.8); }
+:root[data-phone-screen="player"] #transcript .line .original { font-size: clamp(15px, 4.2vw, 17px); font-weight: 600; line-height: 1.5; color: #fff; }
+:root[data-phone-screen="player"] #transcript .line .translation { margin-top: 2px; font-size: clamp(12px, 3.3vw, 13px); line-height: 1.4; color: rgba(255, 255, 255, 0.8); }
 :root[data-phone-screen="player"] #transcript .line.active {
   opacity: 1;
   background: color-mix(in srgb, var(--accent) 12%, rgba(255, 255, 255, 0.04));
   box-shadow: inset 3px 0 0 var(--accent);
 }
-:root[data-phone-screen="player"] #transcript .line.active .original { font-size: clamp(22px, 6.6vw, 28px); font-weight: 700; }
-:root[data-phone-screen="player"] #transcript .line.active .translation { font-size: 15px; color: rgba(255, 255, 255, 0.9); }
+:root[data-phone-screen="player"] #transcript .line.active .original { font-size: clamp(17px, 5vw, 20px); font-weight: 700; }
+:root[data-phone-screen="player"] #transcript .line.active .translation { font-size: clamp(13px, 3.6vw, 14px); color: rgba(255, 255, 255, 0.9); }
 :root[data-phone-screen="player"] #transcript .line.active .time { color: var(--accent); }
 :root[data-phone-screen="player"] #transcript .line.phone-aim:not(.active) {
   opacity: 0.95;
@@ -1270,7 +1272,7 @@ span.pd-level { color: var(--level); font-weight: 600; }
 
 /* The language list. */
 .pd-lang-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
-:root[data-edition="phone"] .pd-lang {
+:root[data-edition="phone"] :is(.pd-lang, .pt-lang) {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1288,8 +1290,69 @@ span.pd-level { color: var(--level); font-weight: 600; }
   background: color-mix(in srgb, var(--study-1) 10%, var(--surface));
 }
 .pd-lang .phone-study-dot { width: 40px; height: 40px; font-size: 16px; }
-.pd-lang-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.pd-lang-text b { font: 700 16px/1.2 var(--read); }
-.pd-lang-text small { color: var(--muted); font-size: 12.5px; }
+:is(.pd-lang, .pt-lang) .pd-lang-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+:is(.pd-lang, .pt-lang) .pd-lang-text b { font: 700 16px/1.2 var(--read); }
+:is(.pd-lang, .pt-lang) .pd-lang-text small { color: var(--muted); font-size: 12.5px; }
 .pd-lang-check { color: var(--accent); font-size: 18px; font-weight: 800; }
 @media (prefers-reduced-motion: reduce) { .pd-bar b { transition: none; } .pd-bar.pd-bar-unknown b { animation: none; } }
+
+/* ── The player's languages (translation.mjs): translate into another
+   language, show or hide the translation, 简体 / 繁體 when Chinese is on screen. */
+:root[data-edition="phone"] .pt-show {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 0 6px;
+  padding: 0 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+:root[data-edition="phone"] .pt-show input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.pt-script {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  margin: 0 0 6px;
+  padding: 0 6px 0 12px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  font-size: 15px;
+  font-weight: 600;
+}
+.pt-script[hidden] { display: none; }
+.pt-seg { display: flex; gap: 2px; padding: 3px; border-radius: 99px; background: var(--surface-3); }
+:root[data-edition="phone"] .pt-seg button {
+  height: 34px;
+  min-width: 58px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--muted);
+  font: 600 15px/1 var(--read);
+}
+:root[data-edition="phone"] .pt-seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+:root[data-edition="phone"] .pt-into { margin: 14px 4px 8px; color: var(--muted); font-size: 12.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.pt-tag {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface-2));
+  color: var(--accent);
+  font: 700 15px/1 var(--read);
+}
+:root[data-edition="phone"] .pt-lang[aria-selected="true"] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.pt-status { min-height: 1.4em; margin: 6px 4px 2px; color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+.pt-status:empty { display: none; }
