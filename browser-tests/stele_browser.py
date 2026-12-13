@@ -209,8 +209,10 @@ class FakeGroq:
 
     KEY = "gsk_fake_key_9876"
 
-    def __init__(self, heard=None):
+    def __init__(self, heard=None, seen=None):
         self.requests = []
+        # What the model that sees reads in a picture; boxes on its 0–1000 grid.
+        self.seen = seen
         self.groq_calls = []
         self.heard = heard or {
             "language": "chinese",
@@ -247,7 +249,8 @@ class FakeGroq:
         content = body["messages"][0]["content"]
         if isinstance(content, list):  # a picture to read
             self.pictures = getattr(self, "pictures", []) + [{"model": body["model"], "image": content[1]["image_url"]["url"][:30]}]
-            lines = {"lines": [{"text": "9:41", "chrome": True}, {"text": "我们今天去银行", "chrome": False}, {"text": "头发很长", "chrome": False}]}
+            # No boxes by default: the lines go to the transcript, as before.
+            lines = {"lines": self.seen or [{"text": "9:41", "chrome": True}, {"text": "我们今天去银行", "chrome": False}, {"text": "头发很长", "chrome": False}]}
             route.fulfill(headers=self._cors(), json={"choices": [{"message": {"content": json.dumps(lines, ensure_ascii=False)}}]})
             return
         if body.get("max_tokens") == 5:

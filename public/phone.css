@@ -1394,3 +1394,57 @@ span.pd-level { color: var(--level); font-weight: 600; }
 /* With no picture to sit over, a note would cover the spoken line: it
    rises from just above the play button instead. */
 :root[data-phone-screen="player"][data-phone-view="study"]:is([data-phone-media="audio"], [data-phone-media="none"]) .toast-container { top: auto !important; bottom: calc(100px + var(--inset-bottom)) !important; }
+
+/* ── A picture translated over itself (picturetext.mjs,
+   data-phone-picture="translation|original"): the picture has the screen
+   from the top bar down to the switch, each line's translation painted over
+   it in the colours of what it covers, and no transcript under it. */
+.phone-picture-text, .phone-picture-show { display: none; }
+:root[data-phone-screen="player"][data-phone-picture] { --picture-h: calc(100dvh - 52px - var(--inset-top) - 84px - var(--inset-bottom)); }
+:root[data-phone-screen="player"][data-phone-picture] .transcript-pane,
+:root[data-phone-screen="player"][data-phone-picture] :is(.phone-side-button[data-side="pinyin"], .phone-side-button[data-side="save"]) { display: none !important; }
+:root[data-phone-screen="player"][data-phone-picture] .phone-picture-text { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.phone-picture-line {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--block-bg, rgba(250, 246, 238, 0.94));
+  color: var(--block-fg, #1a1410);
+  font: 600 14px/1.15 var(--sans);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px var(--block-bg, rgba(250, 246, 238, 0.94));
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.phone-picture-line.showing-original { outline: 1.5px dashed color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: 2px; }
+:root[data-phone-screen="player"][data-phone-picture] .phone-picture-show {
+  position: absolute;
+  left: 50%;
+  bottom: calc(22px + var(--inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+}
+:root[data-edition="phone"] .phone-picture-show button {
+  height: 40px;
+  min-width: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: rgba(255, 255, 255, 0.78);
+  font: 600 14px/1 var(--sans);
+  box-shadow: none;
+}
+:root[data-edition="phone"] .phone-picture-show button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
