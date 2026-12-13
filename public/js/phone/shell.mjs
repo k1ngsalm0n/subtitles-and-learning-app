@@ -19,9 +19,11 @@
 // the app's own; and the side buttons and swipes go through the same keys and
 // buttons a computer uses (→ next line, R replay, Save Line, "N new words").
 
-import { state } from "../state.mjs";
+import { state, studyCards, saveCards } from "../state.mjs";
+import { api } from "../backend.mjs";
+import { cardLanguage } from "../carddata.mjs";
 import { createThumbs } from "./thumbs.mjs";
-import { setupDiscover } from "./discover.mjs";
+import { setupDiscover, STUDY_KEY } from "./discover.mjs";
 import { setupTranslation } from "./translation.mjs";
 import { setupPictureText } from "./picturetext.mjs";
 import { displayText, displayTranslation } from "../zhscript.mjs";
@@ -162,8 +164,53 @@ export function setupPhoneShell(doc = globalThis.document) {
     learnFile,
     importLink,
     linkComputer: () => openSettingsPage("computer"),
-    changed: () => render(),
+    changed: () => {
+      // Cards follows the language studied: only its cards, due count and all.
+      state.cardLanguage = discover.study;
+      refreshCards();
+      render();
+    },
   });
+  // The saved choice, before the catalogue that checks it has loaded.
+  state.cardLanguage = readSavedStudy() || discover.study;
+  // Redrawn through ui.mjs, imported only when needed: importing it here
+  // would start its modules (tts.mjs asks for /api/voices) before boot.mjs
+  // has put the phone's engine behind api(). Before main.mjs has started
+  // there's nothing drawn to redraw.
+  function refreshCards() {
+    import("../ui.mjs").then((ui) => {
+      try {
+        ui.renderAll();
+      } catch {}
+    });
+  }
+  // Cards saved before cards kept their language: the video each came from
+  // knows it. Asked once, a little after start, from this phone's own store.
+  setTimeout(() => stampCardLanguages().catch(() => {}), 3000);
+  async function stampCardLanguages() {
+    const languages = new Map();
+    let stamped = 0;
+    for (const card of state.cards) {
+      if (card.language) continue;
+      const libraryId = state.sources?.find((s) => s.id === card.sourceId)?.libraryId;
+      let language = "";
+      if (/^[0-9a-f]{32}$/.test(libraryId || "")) {
+        if (!languages.has(libraryId)) {
+          const res = await api(`/api/library/${libraryId}`).catch(() => null);
+          languages.set(libraryId, res?.ok ? (await res.json().catch(() => ({}))).language || "" : "");
+        }
+        language = languages.get(libraryId);
+      }
+      language ||= cardLanguage(card);
+      if (!language) continue;
+      card.language = language;
+      stamped += 1;
+    }
+    if (!stamped) return;
+    saveCards();
+    refreshCards();
+    render();
+  }
   topbar.insertBefore(discover.badge, langs);
   $("#studyView .workspace")?.prepend(discover.home);
 
@@ -245,7 +292,7 @@ export function setupPhoneShell(doc = globalThis.document) {
     const dueNow = Number($("#reviewDue")?.textContent) || 0;
     const studying = LANGUAGES.find((l) => l.code === discover.study)?.name || "";
     titleSub.textContent =
-      view === "cards" ? (dueNow ? `${dueNow} to review` : (state.cards || []).length ? "All caught up" : "No cards yet") : view === "settings" ? "" : inLibrary ? (ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Your videos") : studying ? `Learning ${studying}` : "";
+      view === "cards" ? (dueNow ? `${dueNow} to review` : studyCards().length ? "All caught up" : "No cards yet") : view === "settings" ? "" : inLibrary ? (ready ? `${ready} video${ready === 1 ? "" : "s"}` : "Your videos") : studying ? `Learning ${studying}` : "";
     discover.refresh();
     pictureText.sync();
     stageBack.innerHTML = `${ICONS.home}<span></span>`;
@@ -897,6 +944,14 @@ export function setupPhoneShell(doc = globalThis.document) {
     return false;
   };
   return { setScreen, render };
+}
+
+function readSavedStudy() {
+  try {
+    return globalThis.localStorage?.getItem(STUDY_KEY) || "";
+  } catch {
+    return "";
+  }
 }
 
 // Replays a little pop: the class comes off, a reflow, and it goes back on.

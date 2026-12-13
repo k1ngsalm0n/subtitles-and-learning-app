@@ -220,6 +220,15 @@ function scoreLatin(sample, counts) {
   return scores[0].code;
 }
 
+// Only what a writing system settles: Han, kana, Hangul and the other
+// one-language scripts. "" for Latin, Cyrillic and Arabic text, where a few
+// words are too few to tell one language from another ("Un día la zorra
+// salió…" reads as Italian).
+export function scriptLanguage(text) {
+  const sample = String(text || "");
+  return SCRIPT_TESTS.find(({ re }) => re.test(sample))?.code || "";
+}
+
 export function detectLanguage(text) {
   const sample = String(text || "").slice(0, 4000);
   if (!sample.trim()) return "";

@@ -7,6 +7,7 @@ import {
   getQueueCounts,
   nextLearningDue,
   cardsInDeck,
+  studyCards,
   deckName,
   deckPath,
   getDeck,
@@ -58,7 +59,8 @@ import { renderCardFace, renderCardSide } from "./cardface.mjs";
 import { openCardModal } from "./cardmodal.mjs";
 import { showToast } from "./toast.mjs";
 import { lookupWord } from "./lookup.mjs";
-import { meaningLanguage } from "./languages.mjs";
+import { meaningLanguage, LANGUAGES } from "./languages.mjs";
+const LANGUAGE_NAMES = Object.fromEntries(LANGUAGES.map((l) => [l.code, l.name]));
 import { openWordList } from "./wordlist.mjs";
 import { clipSpan, playClip, stopClip } from "./clip.mjs";
 
@@ -1507,9 +1509,11 @@ export function renderReviewCard(els) {
       );
     } else {
       // A new reader lands here first: say how a card is made, and take them there.
-      const allEmpty = !state.cards.length;
+      const allEmpty = !studyCards().length;
+      // On a phone studying one language, say which.
+      const which = state.cardLanguage && state.cards.length ? LANGUAGE_NAMES[state.cardLanguage] || "" : "";
       e.reviewCard.innerHTML = emptyReviewHtml(
-        allEmpty ? "No cards yet" : "No cards in this deck",
+        allEmpty ? (which ? `No ${which} cards yet` : "No cards yet") : "No cards in this deck",
         `${IS_PHONE || matchMedia("(hover: none)").matches ? "Tap" : "Click"} any word in a video's subtitles and save it as a card.`,
         allEmpty ? `<button type="button" class="review-go-study">Go to my videos</button>` : "",
       );
@@ -1650,8 +1654,8 @@ function clipPlayerFor(card) {
 export function updateStats(els) {
   const e = els || _els;
   e.subtitleCount.textContent = state.subtitles.length;
-  e.cardCount.textContent = state.cards.length;
-  e.reviewDue.textContent = state.cards.filter(
+  e.cardCount.textContent = studyCards().length;
+  e.reviewDue.textContent = studyCards().filter(
     (card) => card.due <= Date.now(),
   ).length;
 }

@@ -7,6 +7,7 @@ import {
   subtreeIds,
   DEFAULT_DECK_ID,
   BUILTIN_TEMPLATE_IDS,
+  cardLanguage,
 } from "./carddata.mjs";
 import { migrateSchedules } from "./scheduler.mjs";
 
@@ -136,6 +137,8 @@ export const state = {
   // it isn't stored — a fresh screenshot starts folded.
   showChrome: false,
   showingBack: false,
+  // Cards shown: one language's, or "" for all (see inCardLanguage).
+  cardLanguage: "",
   learningLang: "zh",
   // Deck filter in the cards view: "all" or a deck id. Review draws from it.
   selectedDeckId: loadString(STORAGE_KEYS.selectedDeck, "all"),
@@ -223,10 +226,22 @@ export function getDefaultTemplate() {
 // browses the whole group, which is the point of nesting. Cards themselves
 // always belong to exactly one deck (their own `deckId`), so the daily limits
 // below still bill each card to the sub-deck it actually lives in.
+// The phone studies one language at a time (its badge), and Cards shows only
+// that language's cards: `state.cardLanguage`, "" for every language (the
+// computer). A card whose language can't be told stays in every one.
+export function inCardLanguage(card, want = state.cardLanguage) {
+  if (!want) return true;
+  const lang = cardLanguage(card);
+  return !lang || lang === want;
+}
+export function studyCards() {
+  return state.cardLanguage ? state.cards.filter((card) => inCardLanguage(card)) : state.cards;
+}
+
 export function cardsInDeck(deckId) {
-  if (deckId === "all") return state.cards;
+  if (deckId === "all") return studyCards();
   const ids = new Set(subtreeIds(state.decks, deckId));
-  return state.cards.filter((card) => ids.has(card.deckId || DEFAULT_DECK_ID));
+  return studyCards().filter((card) => ids.has(card.deckId || DEFAULT_DECK_ID));
 }
 
 // Cards filed directly in this deck, ignoring sub-decks (deletion, counts).

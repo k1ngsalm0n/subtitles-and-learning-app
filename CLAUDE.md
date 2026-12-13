@@ -1197,7 +1197,15 @@ CC-CEDICT**: on the 66-entry seed every line is cut into single characters
 and most have no pinyin; `build:android` downloads it when the checkout
 hasn't got it (a worktree never has: it's gitignored), because a seed build
 did reach a phone. A review card is swiped:
-left Forgot, right Got it. The colours are the computer's: Lantern's warm
+left Forgot, right Got it. **Cards follows the badge**: only the studied
+language's cards are reviewed, listed and counted (`state.cardLanguage`,
+`inCardLanguage`/`studyCards` in state.mjs; "" — every language — on the
+computer). A card keeps its `language` from when it was saved
+(`newCardLanguage`: the open video's, unless the word's writing says
+otherwise); older cards get it from their video's saved entry, a few
+seconds after start (`stampCardLanguages` in shell.mjs), else from their
+writing (`scriptLanguage`: Han, kana, Hangul… — Latin text isn't guessed,
+"Un día la zorra salió" reads as Italian), else stay in every language. The colours are the computer's: Lantern's warm
 browns and amber accent (phone.css sets no palette of its own, only shades
 of the same browns for cards and glass), so both editions look like one app.
 It was black with an Ochre accent until the reader asked for this. WebView
