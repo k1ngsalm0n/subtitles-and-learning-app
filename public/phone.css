@@ -42,8 +42,26 @@
   --tone-on-video-5: rgba(255, 255, 255, 0.62);
 }
 :root[data-edition="phone"][data-theme="light"] {
-  /* Dark text on the accent: white on the light theme's amber was hard to read. */
-  --on-accent: #2a1a0a;
+  /* The light theme is daylight, not the dark theme's lamplight turned up:
+     on a pale ground a dark, low-chroma orange reads as brown, and beige
+     greys and black shadows read as dirt. So the ground is cream with a hint
+     of the accent's hue (OKLCH chroma ≈0.01, hue 70), the raised shades are
+     peach and apricot rather than grey, the ink is a deep warm brown rather
+     than black, shadows are tinted the accent's hue, and the accent is a
+     clear tangerine (appearance.mjs, Lantern's light value). Placeholders
+     and the Library's big card are lit gradients, not dark brown. */
+  --bg: #fdf9f4;
+  --surface: #ffffff;
+  --surface-2: #fcf4ea;
+  --surface-3: #fae8d7;
+  --border: #f1e1cf;
+  --text: #2b1d14;
+  --muted: #7a6352;
+  --on-accent: #ffffff;
+  --card: linear-gradient(160deg, #ffe7d1, #ffc9a0);
+  --reel: linear-gradient(155deg, #ffa264, #f2692a 55%, #d9480f);
+  --soft-shadow: 0 8px 26px rgba(196, 92, 24, 0.12);
+  --shadow: 0 10px 32px rgba(196, 92, 24, 0.14);
 }
 
 /* ── Type and ground ─────────────────────────────────────────────────────── */
@@ -285,7 +303,7 @@
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
-:root[data-theme="light"] .phone-nav { border-color: rgba(0, 0, 0, 0.06); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.12); }
+:root[data-theme="light"] .phone-nav { border-color: color-mix(in srgb, var(--accent) 12%, transparent); background: color-mix(in srgb, #fff 82%, transparent); box-shadow: 0 12px 30px rgba(196, 92, 24, 0.14); }
 /* Each place: its icon in a pill (filled when chosen) over its name. */
 :root[data-edition="phone"] .phone-tab {
   position: relative;
@@ -847,7 +865,7 @@
   touch-action: pan-y;
   transition: transform 0.25s ease, opacity 0.25s ease;
 }
-:root[data-edition="phone"][data-theme="light"] .review-card { background: var(--surface); color: var(--text); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08); }
+:root[data-edition="phone"][data-theme="light"] .review-card { background: var(--surface); color: var(--text); box-shadow: var(--soft-shadow); }
 :root[data-edition="phone"] .review-card.phone-swiped-left { transform: translateX(-60px) rotate(-4deg); opacity: 0.4; }
 :root[data-edition="phone"] .review-card.phone-swiped-right { transform: translateX(60px) rotate(4deg); opacity: 0.4; }
 :root[data-edition="phone"] .review-card :is(mark, .cf-mark) { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 5px; }
@@ -893,6 +911,13 @@
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
   user-select: none;
 }
+:root[data-edition="phone"][data-theme="light"] .toast {
+  background: color-mix(in srgb, #fff 94%, transparent);
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 18%, transparent);
+  box-shadow: 0 12px 30px rgba(196, 92, 24, 0.18);
+}
+:root[data-edition="phone"][data-theme="light"] .toast::before { background: color-mix(in srgb, var(--accent) 30%, transparent) !important; }
 :root[data-edition="phone"] .toast::before {
   content: "";
   position: absolute;
@@ -983,7 +1008,7 @@
   background: var(--surface);
   border-color: var(--border, rgba(0, 0, 0, 0.08));
   color: var(--text);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--soft-shadow);
 }
 :root[data-edition="phone"][data-theme="light"] .phone-settings-card.on { border-color: var(--accent); }
 
@@ -1109,7 +1134,7 @@
 :root[data-edition="phone"][data-linked="yes"] :is(#sourceUrl, #queueUrl)[hidden] { display: block !important; }
 /* A screenshot's interface lines, folded away: a button with room inside. */
 :root[data-edition="phone"] .chrome-toggle { height: 38px; margin: 6px 0 0 14px; padding: 0 16px; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.1); color: rgba(255, 255, 255, 0.75); font-size: 13.5px; }
-:root[data-theme="light"] .phone-add-choice i { color: color-mix(in srgb, var(--accent) 55%, #3a2000); background: color-mix(in srgb, var(--accent) 22%, transparent); }
+:root[data-theme="light"] .phone-add-choice i { color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, #fff); }
 
 /* ── Home: things to learn from (discover.mjs). A greeting card in the
    language's colours, chips to narrow it down, then a row per kind —

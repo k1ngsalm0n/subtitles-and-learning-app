@@ -1208,7 +1208,13 @@ writing (`scriptLanguage`: Han, kana, Hangul… — Latin text isn't guessed,
 "Un día la zorra salió" reads as Italian), else stay in every language. The colours are the computer's: Lantern's warm
 browns and amber accent (phone.css sets no palette of its own, only shades
 of the same browns for cards and glass), so both editions look like one app.
-It was black with an Ochre accent until the reader asked for this. WebView
+It was black with an Ochre accent until the reader asked for this. The light theme is daylight, not lamplight turned up (the reader found
+it "dirty"): a dark, low-chroma orange reads as brown on a pale ground, and
+beige greys and black shadows as dirt. So on the phone it is cream with a
+trace of the accent's hue, peach and apricot for the raised shades, a deep
+warm brown for text, shadows tinted orange, white notes, lit gradients for
+placeholders, and Lantern's light accent is a clear tangerine (#e0560f, white
+on it 4:1) instead of #b4610a. WebView
 paints its own grey play button on an unstarted video, so the player gets a
 blank `poster`; Android reads only `#rrggbb` for the bar colour (android.js
 converts).
