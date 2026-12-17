@@ -204,8 +204,9 @@ The first time, it asks for a Groq key: make a free account at
 paste it in. The key stays in your phone's browser. Then add the page to your
 home screen (Safari: Share → Add to Home Screen; Chrome: ⋮ → Add to Home
 screen). Choose a video on your phone, tap **Transcribe it**, and Stele writes
-its subtitles and translation. It can't read screenshots, and on its own it
-can't import YouTube links either: link it to your computer for those. On the
+its subtitles and translation. It reads pictures too (a photo or a
+screenshot, from the ＋ button). On its own it can't import YouTube links:
+link it to your computer for those. On the
 computer, press 📱, open **Phone edition** under the QR code, and scan that
 code with the phone (Tailscale on both, as below). A link pasted on the phone
 is then imported by the computer, and the video and its subtitles are copied
