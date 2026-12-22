@@ -303,10 +303,37 @@ function flipCard(status) {
     tabs.forEach((tab) => tab.setAttribute("aria-selected", String((tab.dataset.side === "back") === toBack)));
   };
   tabs.forEach((tab) => tab.addEventListener("click", () => set(tab.dataset.side === "back")));
-  const turn = h("button", { type: "button", class: "phone-flip", "aria-label": "Turn the card over" }, "⟲ Flip");
-  turn.addEventListener("click", () => set(!flipped));
   set(flipped);
-  return h("div", { class: "phone-flip-wrap" }, h("div", { class: "phone-tabs", role: "tablist" }, ...tabs), card, turn);
+  return h("div", { class: "phone-flip-wrap" }, h("div", { class: "phone-tabs", role: "tablist" }, ...tabs), card);
+}
+
+// Stop sharing Stele on the tailnet, from the dialog (Settings → "Use on
+// your phone" has the same switch). Afterwards the dialog says so and waits:
+// run() would share again by itself, which is what pressing 📱 means, not
+// what a Disconnect means.
+function disconnectButton() {
+  const button = h("button", { type: "button", class: "phone-disconnect" }, "Disconnect from Tailscale");
+  button.addEventListener("click", async () => {
+    if (!confirm("Stop sharing Stele on Tailscale? Your phone can't open it, or import links through it, until you share again.")) return;
+    const mine = ++ticket;
+    stopPolling();
+    button.disabled = true;
+    const result = await act("unshare");
+    if (mine !== ticket) return;
+    if (!result.ok) return showProblem(result);
+    showDisconnected();
+  });
+  return button;
+}
+
+function showDisconnected() {
+  stopPolling();
+  const again = button("Share again", () => run());
+  show(
+    h("p", { class: "phone-problem" }, "Stele isn't shared on Tailscale any more."),
+    h("p", { class: "muted" }, "Your phone can't open it, or import links through it, until you share it again. Tailscale itself stays on."),
+    h("div", { class: "settings-actions" }, again),
+  );
 }
 
 function showReady(status) {
@@ -316,6 +343,7 @@ function showReady(status) {
     flipCard(status),
     deviceList(status.peers),
     !phoneOnline && getTheApp(),
+    status.here === "computer" && h("div", { class: "phone-disconnect-row" }, disconnectButton()),
   );
   // Waiting on the phone: once it shows up online, redraw without the help.
   if (!phoneOnline) pollUntil((s) => (s.peers || []).some((p) => p.online));
