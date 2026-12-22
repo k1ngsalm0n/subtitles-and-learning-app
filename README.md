@@ -23,8 +23,12 @@ translation, transcription and OCR have been checked; see
 and add it to your home screen. The phone edition needs no computer: choose a
 video on your phone, and Stele writes its subtitles, translates them and
 explains each word you tap, using a free [Groq](https://console.groq.com/keys)
-key of your own, which stays in your phone's browser. It doesn't import
-YouTube links or read screenshots (those need the computer). Your cards live
+key of your own, which stays in your phone's browser. Its Home screen
+suggests videos, podcasts and audiobooks for the language you study, and it
+reads pictures too (a photo, a screenshot): their text is translated right over
+the picture. YouTube links need your computer: press 📱 → **Phone edition** on
+it and scan the code, and links pasted on the phone are imported there and
+copied to the phone. Your cards live
 on the phone; to move them between your phone and a computer, use **Settings →
 Your data → Export** on one and **Import** on the other.
 
@@ -92,6 +96,9 @@ assumed.
   colours.
 
 ## Run
+
+You need **Node.js 22+**, **Python 3.11+** and **ffmpeg**. Set up the Python
+side once with `npm run sync` (below), then:
 
 ```bash
 npm start
@@ -171,14 +178,16 @@ pip install -U --pre "yt-dlp[default]"
 
 ### Translation
 
-Translation is fully offline and routed per language pair: **Marian Opus-MT**
+With a chat model set up, lines are translated by it, with their neighbours
+as context. Without one (or if it fails), translation is offline and routed per
+language pair: **Marian Opus-MT**
 (`Helsinki-NLP/opus-mt-zh-en` / `opus-mt-en-zh`, fast even on CPU) handles the
 app's zh↔en pairs, with **NLLB-200** as the fallback for everything else.
 
 ### Transcription and burned-in captions
 
-When a video has no subtitle track, the audio is transcribed locally with
-OpenAI Whisper. Low-confidence garbled speech is shown as *(indistinct voice)*
+When a video has no subtitle track (or only YouTube's own speech recognition),
+the audio is transcribed locally with Whisper (faster-whisper). Low-confidence garbled speech is shown as *(indistinct voice)*
 instead of nonsense text. Audio in a language Stele can't study yet (see the
 note at the top) is refused with a clear message instead of being transcribed.
 
@@ -231,6 +240,13 @@ Python, from the activated venv:
 
 ```bash
 python -m unittest discover -s test -p "test_*.py"
+```
+
+Browser tests (Playwright, desktop and phone sizes, against a throwaway
+sandbox):
+
+```bash
+PLAYWRIGHT_PYTHON=<a python with playwright> npm run test:browser
 ```
 
 ## License

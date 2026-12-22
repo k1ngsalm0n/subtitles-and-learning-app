@@ -8,15 +8,21 @@ re-cloning onto a fresh machine.
 **Stele** — a dependency-free personal web app for
 bilingual subtitle study: play local or imported video, show source + translated
 subtitles synced to playback, click words to save them as flashcards, and review
-with simple spaced repetition.
+with simple spaced repetition. It also comes as a **phone edition** with no
+server (GitHub Pages, and an Android app wrapping it) — see "The phone edition"
+near the end.
 
 It runs entirely locally. The Node server has **no npm dependencies** (uses only
 Node's standard library, hence the near-empty `package-lock.json`). The heavy
 lifting — speech-to-text and offline translation — runs through Python.
 
 - **Server:** Node ≥22, `server/index.mjs`, plain stdlib HTTP. Entry: `npm start` → http://localhost:3000
-- **Frontend:** static files in `public/`, no build step.
-- **Transcription:** OpenAI Whisper (local) when a video has no subtitle track.
+- **Frontend:** static files in `public/`, no build step on the computer (the
+  phone edition and the APK are built from them: `scripts/build-phone.mjs`,
+  `npm run build:android`).
+- **Transcription:** Whisper, run locally through faster-whisper (CTranslate2;
+  `openai-whisper` stays installed as a fallback), when a video has no usable
+  subtitle track.
 - **Translation:** offline, routed per pair — Marian Opus-MT
   (`Helsinki-NLP/opus-mt-zh-en` / `opus-mt-en-zh`, ~310 MB each, fast on CPU)
   for the app's zh↔en pairs, NLLB-200 (`facebook/nllb-200-distilled-600M`) as
@@ -437,7 +443,10 @@ entry per language), `strokes.mjs` (Han stroke order: indexes
 `GET /api/strokes?chars=你好`; degrades to `{}` when the file is absent),
 `segment.mjs`, `cookies.mjs`, `backup.mjs`, `device.mjs` (see below). Python
 tests in `test/`, JS tests run via `node --test`. CI runs both on every PR —
-`.github/workflows/test.yml`, one `test` job, which `main` is protected on.
+`.github/workflows/test.yml`, the `test` job, which `main` is protected on,
+beside a `browser` job for the Playwright tests. `.github/workflows/phone.yml`
+builds the phone edition on every push to `main` (with the full CC-CEDICT and
+the stroke data) and deploys it to GitHub Pages.
 The Python tests install the locked packages but must never load a model: CI
 runs them offline with an empty model cache, so one that does fails there.
 
@@ -597,7 +606,7 @@ the obvious one and the only one that needs measuring:
 
 **One door to the server.** Every `/api/…` request from the page goes through
 `api()` in `public/js/backend.mjs`, never `fetch` directly. On a computer it
-*is* `fetch`. It exists for the phone version (Groq-only, no server, planned):
+*is* `fetch`. It exists for the phone edition (no server; see "The phone edition"):
 an in-page engine plugged in with `useEngine` answers the same paths. The
 engine replies with a real `Response`, not a value, because call sites read
 replies their own way — `res.ok`, a 404 meaning "video gone", a 405 meaning
@@ -946,9 +955,12 @@ npm start                 # → http://localhost:3000
 `npm run sync` (`scripts/sync.mjs`) is the one-command bootstrap. It runs
 `uv sync`, installs nightly yt-dlp, drops **deno** into the venv (see below),
 detects the GPU via `nvidia-smi` and installs the matching CUDA torch wheel over
-the CPU build (see GPU section for the mapping), then prefetches the Whisper +
-NLLB models so the first run doesn't stall on a multi-GB download
-(`scripts/prefetch_models.py`). Re-runnable and idempotent. Force a torch choice
+the CPU build (see GPU section for the mapping), downloads the stroke-order
+data, the full CC-CEDICT and a Wiktionary file per offered language (each
+skippable: `SKIP_STROKES`, `SKIP_DICT`, `SKIP_WIKTIONARY`), then prefetches the
+Whisper (faster-whisper), Opus-MT and NLLB models so the first run doesn't stall
+on a multi-GB download (`scripts/prefetch_models.py`). `VOICES=1` adds piper
+and its voices. Re-runnable and idempotent. Force a torch choice
 with `CUDA_BUILD=cpu npm run sync` or `CUDA_BUILD=cu130 npm run sync`; skip the
 model download with `SKIP_MODELS=1 npm run sync`. The manual equivalents are
 below if you'd rather run the steps yourself.
@@ -1019,8 +1031,9 @@ import, only the locked deps (`uv sync`) if you only need local files
 transcribed. Restart the server after creating the venv so it picks up
 `.venv/bin/yt-dlp` (the binary path is resolved at module load).
 
-The models (~2.4 GB NLLB + a Whisper model) live in `~/.cache/huggingface` and
-the Whisper cache. `npm run sync` prefetches them up front; if you skipped that,
+The models (~2.4 GB NLLB, ~310 MB per Opus-MT direction, and the Whisper
+models) live in `~/.cache/huggingface` and the Whisper cache; their
+CTranslate2 conversions go to `~/.cache/stele/ct2` on first use. `npm run sync` prefetches them up front; if you skipped that,
 the first translation/transcription downloads them instead and the app appears
 to pause while it happens.
 
