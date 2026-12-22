@@ -194,3 +194,14 @@ test("/api/link: whether the computer answers, and unlinking", async () => {
   assert.equal(computer.get(), null);
   assert.deepEqual(await (await handle("/api/link")).json(), { linked: false });
 });
+
+test("the Android app is handed the same offer the QR code carried", async () => {
+  const { linkOffer, appLinkUrl } = await import("../public/js/phone/remote.mjs");
+  const offer = Buffer.from(JSON.stringify({ u: "https://pc.tail1.ts.net", t: "a".repeat(43) })).toString("base64url");
+  assert.equal(linkOffer(`#link=${offer}`), offer);
+  assert.equal(linkOffer("#link=bm90LWpzb24"), "");
+  assert.equal(
+    appLinkUrl(offer, "https://x.github.io/app/"),
+    `intent://link/${offer}#Intent;scheme=stele;package=app.stele;S.browser_fallback_url=https%3A%2F%2Fx.github.io%2Fapp%2F;end`,
+  );
+});

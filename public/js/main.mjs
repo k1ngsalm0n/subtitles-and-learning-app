@@ -1,6 +1,7 @@
 // First: on the phone edition this puts the in-page engine behind api()
 // before any other module can ask the (absent) server anything.
-import { linkedJustNow, markLinked } from "./phone/boot.mjs";
+import { linkedJustNow, markLinked, offerForApp } from "./phone/boot.mjs";
+import { appLinkUrl } from "./phone/remote.mjs";
 import { IS_PHONE } from "./edition.mjs";
 import { fillSentences } from "./cardsentences.mjs";
 import {
@@ -397,7 +398,15 @@ function init() {
   setSourceJumper(jumpToSource);
   // Opens from a home screen with no connection (sw.js); never blocks.
   registerServiceWorker();
-  if (linkedJustNow) showToast("Linked to your computer. Paste a video link to import it there and keep it on this phone.");
+  if (offerForApp) {
+    // Scanned on Android: the code opened the browser. The app is linked by
+    // handing it the same offer.
+    const here = location.origin + location.pathname;
+    showToast("This browser is linked to your computer. Using the Stele app? Link it too.", {
+      actions: [{ label: "Open in the Stele app", onClick: () => (location.href = appLinkUrl(offerForApp, here)) }],
+      duration: 60_000,
+    });
+  } else if (linkedJustNow) showToast("Linked to your computer. Paste a video link to import it there and keep it on this phone.");
   // The phone edition has no server to back up to, sync through or keep
   // cookies on: its data moves by Export and Import (Settings → Your data).
   if (IS_PHONE) return;

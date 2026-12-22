@@ -1235,6 +1235,15 @@ needs to see an engine). `--debug` builds are debuggable (`aapt2
 `connect_over_cdp` on a forwarded `webview_devtools_remote_*` socket. On a
 phone, "Not now" in the Groq dialog is remembered (`stele.phone.llmNotNow`),
 and Transcribe with no key asks for one and carries on once it's saved.
+**Linking the app to the computer**: a QR code always opens in the phone's
+browser, never the app, so the "Phone edition" code linked the browser and
+the app never heard of it. On Android the browser's page now offers *Open in
+the Stele app* (`appLinkUrl` in remote.mjs, an `intent://` address), which
+hands the same offer to `stele://link/<offer>` (the manifest's second intent
+filter, `linkOffer` in MainActivity; a running app gets it as a hash change,
+which boot.mjs turns into a reload, linked). Verified App Links on the Pages
+address aren't possible: `assetlinks.json` would have to sit at the
+github.io root, not under the repo's path.
 Updates install only when signed with the same key:
 `~/.local/share/stele/android/release.jks`, made on the first release
 build, outside the repo, to be backed up.

@@ -108,7 +108,9 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "SteleAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
-        if (saved != null) web.restoreState(saved);
+        String offer = linkOffer(getIntent());
+        if (offer != null) web.loadUrl(ORIGIN + "index.html#link=" + offer);
+        else if (saved != null) web.restoreState(saved);
         if (web.getUrl() == null) web.loadUrl(ORIGIN + "index.html");
         // Android 13+ hands back to a registered callback (and, from 16, no
         // longer calls onBackPressed at all).
@@ -116,6 +118,28 @@ public class MainActivity extends Activity {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::goBack);
         }
+    }
+
+    /**
+     * A link to the computer, from stele://link/<offer> — the page on GitHub
+     * Pages hands the "Phone edition" QR code's offer over this way, since a
+     * QR code always opens in the browser. The page checks the offer
+     * (remote.mjs, readLinkHash); here it only has to be one URL-safe word.
+     */
+    static String linkOffer(Intent intent) {
+        Uri data = intent == null ? null : intent.getData();
+        if (data == null || !"stele".equals(data.getScheme()) || !"link".equals(data.getHost())) return null;
+        String path = data.getPath() == null ? "" : data.getPath().replaceAll("^/+", "");
+        return path.matches("[A-Za-z0-9_-]{1,2000}") ? path : null;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        String offer = linkOffer(intent);
+        // The page is already open: a changed hash is enough (boot.mjs listens).
+        if (offer != null && web != null) web.evaluateJavascript("location.hash = 'link=" + offer + "'", null);
     }
 
     @Override
