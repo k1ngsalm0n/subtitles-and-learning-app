@@ -236,18 +236,41 @@ function getTheApp() {
   );
 }
 
+// The two codes are the two faces of one card, turned over like a
+// flashcard: the front opens this computer's Stele in the phone's browser,
+// the back links the phone edition (and the Stele app) to this computer
+// (server/link.mjs). Both faces sit in one grid cell, so the card is as tall
+// as the taller one and doesn't jump as it turns.
+function face(side, title, ...children) {
+  return h("section", { class: `phone-face phone-face-${side}`, "aria-label": title }, h("h3", { class: "phone-face-title" }, title), ...children);
+}
+
+function computerFace(status) {
+  // The code and the copied link carry the pairing token (server/gate.mjs): a
+  // device that opens the plain address is turned away until it's paired.
+  // The address shown stays plain — the token isn't something to read out.
+  const link = status.pairUrl || status.url;
+  const qr = h("div", { class: "phone-qr", role: "img", "aria-label": `QR code for ${status.url}` });
+  qr.innerHTML = qrSvg(link);
+  return face(
+    "front",
+    "This computer, on your phone",
+    qr,
+    h("div", { class: "phone-url" }, h("code", {}, status.url.replace(/\/$/, "")), copyButton(link, "Copy link")),
+    h("p", { class: "phone-hint" }, "Open the ", h("strong", {}, "Tailscale"), " app on your phone first, then scan this with the camera."),
+  );
+}
+
 // The phone edition (no server; on GitHub Pages) can't download from YouTube.
-// Scanning this links it to this computer, which imports links for it
-// (server/link.mjs). Folded away: most readers use the big code above.
-function phoneEdition(status) {
-  if (!status.linkUrl) return null;
-  // Full size: it carries the token, so it's denser than the code above.
+// Scanning this links it to this computer, which imports links for it.
+function editionFace(status) {
+  // It carries the token, so it's denser than the other code.
   const qr = h("div", { class: "phone-qr", role: "img", "aria-label": "QR code linking the phone edition to this computer" });
   qr.innerHTML = qrSvg(status.linkUrl);
-  return h(
-    "details",
-    { class: "phone-get-app" },
-    h("summary", {}, h("strong", {}, "Phone edition"), " — import links with this computer"),
+  return face(
+    "back",
+    "Phone edition and the Stele app",
+    qr,
     h(
       "ol",
       { class: "phone-steps" },
@@ -255,26 +278,44 @@ function phoneEdition(status) {
       h("li", {}, "Using the Stele app? The code opens the browser first: tap ", h("strong", {}, "Open in the Stele app"), " there to link the app."),
       h("li", {}, "Paste a video link there: this computer imports it and the phone keeps a copy, to study with the computer off."),
     ),
-    qr,
   );
+}
+
+// Which face was showing, so a redraw (the phone coming online) keeps it.
+let flipped = false;
+
+function flipCard(status) {
+  const front = computerFace(status);
+  if (!status.linkUrl) return front;
+  const back = editionFace(status);
+  const card = h("div", { class: "phone-card" }, h("div", { class: "phone-card-inner" }, front, back));
+  const tabs = [
+    h("button", { type: "button", role: "tab", "data-side": "front" }, "This computer"),
+    h("button", { type: "button", role: "tab", "data-side": "back" }, "Phone edition"),
+  ];
+  const set = (toBack) => {
+    flipped = toBack;
+    card.classList.toggle("flipped", toBack);
+    front.inert = toBack;
+    back.inert = !toBack;
+    front.setAttribute("aria-hidden", String(toBack));
+    back.setAttribute("aria-hidden", String(!toBack));
+    tabs.forEach((tab) => tab.setAttribute("aria-selected", String((tab.dataset.side === "back") === toBack)));
+  };
+  tabs.forEach((tab) => tab.addEventListener("click", () => set(tab.dataset.side === "back")));
+  const turn = h("button", { type: "button", class: "phone-flip", "aria-label": "Turn the card over" }, "⟲ Flip");
+  turn.addEventListener("click", () => set(!flipped));
+  set(flipped);
+  return h("div", { class: "phone-flip-wrap" }, h("div", { class: "phone-tabs", role: "tablist" }, ...tabs), card, turn);
 }
 
 function showReady(status) {
   stopPolling();
-  // The code and the copied link carry the pairing token (server/gate.mjs): a
-  // device that opens the plain address is turned away until it's paired.
-  // The address shown stays plain — the token isn't something to read out.
-  const link = status.pairUrl || status.url;
-  const qr = h("div", { class: "phone-qr", role: "img", "aria-label": `QR code for ${status.url}` });
-  qr.innerHTML = qrSvg(link);
   const phoneOnline = (status.peers || []).some((p) => p.online);
   show(
-    qr,
-    h("div", { class: "phone-url" }, h("code", {}, status.url.replace(/\/$/, "")), copyButton(link, "Copy link")),
-    h("p", { class: "phone-hint" }, "Open the ", h("strong", {}, "Tailscale"), " app on your phone first, then scan this with the camera."),
+    flipCard(status),
     deviceList(status.peers),
     !phoneOnline && getTheApp(),
-    phoneEdition(status),
   );
   // Waiting on the phone: once it shows up online, redraw without the help.
   if (!phoneOnline) pollUntil((s) => (s.peers || []).some((p) => p.online));

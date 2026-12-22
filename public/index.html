@@ -1654,6 +1654,23 @@ rt {
 .phone-problem { color: var(--text); font-weight: 600; }
 .phone-start { display: grid; gap: 6px; justify-items: start; }
 .phone-get-app { display: grid; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+/* The two codes are one card's two faces (flipCard in phone.mjs). */
+.phone-flip-wrap { display: grid; gap: 10px; justify-items: center; }
+.phone-tabs { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface-2); }
+.phone-tabs button { min-height: 30px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+.phone-tabs button[aria-selected="true"] { background: var(--accent); color: #000; font-weight: 600; }
+.phone-card { width: 100%; perspective: 1200px; }
+.phone-card-inner { display: grid; transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1); transform-style: preserve-3d; }
+.phone-card.flipped .phone-card-inner { transform: rotateY(180deg); }
+.phone-face {
+  grid-area: 1 / 1; display: grid; gap: 10px; align-content: start; padding: 14px;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+}
+.phone-face-back { transform: rotateY(180deg); }
+.phone-face-title { margin: 0; font-size: 14px; text-align: center; }
+.phone-flip { min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .phone-card-inner { transition: none; } }
 .phone-get-app h3 { font-size: 15px; }
 .phone-get-app summary { cursor: pointer; }
 .phone-get-app-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
