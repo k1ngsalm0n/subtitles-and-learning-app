@@ -40,6 +40,20 @@ export function readLinkHash(hash) {
   }
 }
 
+// The offer word of "#link=<offer>", or "" — what the Android app is handed.
+export function linkOffer(hash) {
+  const m = /^#?link=([A-Za-z0-9_-]+)$/.exec(String(hash || ""));
+  return m && readLinkHash(hash) ? m[1] : "";
+}
+
+// A QR code opens in the phone's browser, never in the Stele app. From the
+// browser, this address hands the same offer to the app (MainActivity's
+// stele://link filter); with no app installed, Chrome stays on `fallback`.
+export function appLinkUrl(offer, fallback) {
+  const back = fallback ? `S.browser_fallback_url=${encodeURIComponent(fallback)};` : "";
+  return `intent://link/${offer}#Intent;scheme=stele;package=app.stele;${back}end`;
+}
+
 export function localComputer(storage = globalThis.localStorage) {
   return {
     get() {

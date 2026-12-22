@@ -252,6 +252,7 @@ function phoneEdition(status) {
       "ol",
       { class: "phone-steps" },
       h("li", {}, "Scan this with the phone. It opens the phone edition, linked to this computer."),
+      h("li", {}, "Using the Stele app? The code opens the browser first: tap ", h("strong", {}, "Open in the Stele app"), " there to link the app."),
       h("li", {}, "Paste a video link there: this computer imports it and the phone keeps a copy, to study with the computer off."),
     ),
     qr,
